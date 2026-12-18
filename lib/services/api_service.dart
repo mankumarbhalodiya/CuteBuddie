@@ -140,6 +140,49 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> loginWithGoogle({
+    String? idToken,
+    String? accessToken,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/auth/google'),
+            headers: _headers,
+            body: jsonEncode({
+              if (idToken != null) 'idToken': idToken,
+              if (accessToken != null) 'accessToken': accessToken,
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['success'] == true) {
+        final user = data['user'] as Map<String, dynamic>;
+        _currentUserId = (user['id'] as num).toInt();
+        _authToken = data['token'] as String?;
+        return {'success': true, 'token': _authToken, 'user': user};
+      }
+      return {'success': false, 'error': data['error'] ?? 'Google sign-in failed'};
+    } catch (e) {
+      debugPrint('[ApiService] loginWithGoogle failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
+  Future<bool> deleteAccount([int? userId]) async {
+    final uid = userId ?? _currentUserId;
+    try {
+      final response = await _client
+          .delete(Uri.parse('$_baseUrl/account/$uid'), headers: _headers)
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] deleteAccount failed: $e');
+      return false;
+    }
+  }
+
   // -------------------------------------------------------------
   // User Profile
   // -------------------------------------------------------------
@@ -260,6 +303,7 @@ class ApiService {
     String difficulty = 'Beginner to Advanced',
     int totalEstimatedHours = 72,
     List<int> completedPhaseIndices = const [0],
+    List<Map<String, dynamic>>? stages,
     bool isActive = false,
     int? userId,
   }) async {
@@ -275,6 +319,7 @@ class ApiService {
               'category': category,
               'level': difficulty,
               'isActive': isActive,
+              if (stages != null) 'stages': stages,
             }),
           )
           .timeout(const Duration(seconds: 4));

@@ -23,9 +23,11 @@ CREATE TABLE users (
   id INT PRIMARY KEY AUTO_INCREMENT,
   username VARCHAR(100) NOT NULL,
   email VARCHAR(150) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
+  password VARCHAR(255) NULL,
+  auth_provider VARCHAR(30) DEFAULT 'email',
+  provider_id VARCHAR(255) NULL,
   bio TEXT,
-  avatar_url VARCHAR(255) DEFAULT '',
+  avatar_url TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -168,7 +170,7 @@ CREATE TABLE projects (
 
 -- Seed User 1 (password is 'Root@123' hashed with scrypt)
 INSERT INTO users (id, username, email, password, bio, avatar_url) VALUES
-(1, 'ManBhalodiya', 'manbhalodiya22@gmail.com', 'salt123456:8e4f5a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f', 'Passionate developer building cross-platform Flutter apps with MySQL.', '');
+(1, 'ManBhalodiya', 'manbhalodiya22@gmail.com', 'salt123456:cf55087cecb0b1dda3deefb9b2abb10dc3acf962502eae485a8393ef38bc81eb', 'Passionate developer building cross-platform Flutter apps with MySQL.', '');
 
 INSERT INTO skills (id, skill_name, category, description) VALUES
 (1, 'Flutter Developer', 'Mobile Development', 'Build natively compiled apps for mobile, web, and desktop from a single Dart codebase.'),
@@ -221,3 +223,55 @@ INSERT INTO learning_progress (user_id, lesson_id, completed, progress_percentag
 
 INSERT INTO projects (user_id, roadmap_id, title, description, status) VALUES
 (1, 1, 'CuteBuddie Roadmap App', 'Cross-platform Flutter app synced with Node.js and MySQL.', 'In Progress');
+
+-- =========================================================
+-- Simple, Human-Readable Views for phpMyAdmin
+-- =========================================================
+
+CREATE OR REPLACE VIEW v_user_summary AS
+SELECT
+  u.id AS user_id,
+  u.username,
+  u.email,
+  u.auth_provider,
+  us.theme_mode,
+  us.language,
+  us.daily_learning_time,
+  us.primary_goal,
+  us.experience_level,
+  u.created_at
+FROM users u
+LEFT JOIN user_settings us ON us.user_id = u.id;
+
+CREATE OR REPLACE VIEW v_roadmap_progress AS
+SELECT
+  r.id AS roadmap_id,
+  u.username,
+  u.email,
+  r.title AS roadmap_title,
+  s.skill_name,
+  r.level,
+  r.progress AS progress_percent,
+  r.is_active,
+  SUM(CASE WHEN rs.status = 'Completed' THEN 1 ELSE 0 END) AS completed_stages,
+  COUNT(rs.id) AS total_stages
+FROM roadmaps r
+JOIN users u ON u.id = r.user_id
+JOIN skills s ON s.id = r.skill_id
+LEFT JOIN roadmap_stages rs ON rs.roadmap_id = r.id
+GROUP BY r.id, u.username, u.email, r.title, s.skill_name, r.level, r.progress, r.is_active;
+
+CREATE OR REPLACE VIEW v_assessment_history AS
+SELECT
+  ar.id AS result_id,
+  u.username,
+  u.email,
+  s.skill_name,
+  ar.score,
+  ar.total_score,
+  ar.percentage,
+  ar.level,
+  ar.completed_at
+FROM assessment_results ar
+JOIN users u ON u.id = ar.user_id
+JOIN skills s ON s.id = ar.skill_id;

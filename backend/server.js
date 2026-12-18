@@ -108,6 +108,50 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(keyBuf, derived);
 }
 
+async function findOrCreateSocialUser({ provider, providerId, email, username, avatarUrl = '' }) {
+  const cleanEmail = email.trim().toLowerCase();
+  let [rows] = await pool.query(
+    'SELECT * FROM users WHERE (auth_provider = ? AND provider_id = ?) OR email = ? LIMIT 1',
+    [provider, providerId, cleanEmail]
+  );
+
+  if (rows.length === 0) {
+    const [ins] = await pool.query(
+      'INSERT INTO users (username, email, password, auth_provider, provider_id, avatar_url) VALUES (?, ?, NULL, ?, ?, ?)',
+      [username, cleanEmail, provider, providerId, avatarUrl]
+    );
+    await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [ins.insertId]);
+    [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [ins.insertId]);
+  } else {
+    // User already exists: update their latest details instead of creating a duplicate user
+    await pool.query(
+      `UPDATE users
+       SET username = COALESCE(NULLIF(?, ''), username),
+           email = COALESCE(NULLIF(?, ''), email),
+           auth_provider = ?,
+           provider_id = COALESCE(provider_id, ?),
+           avatar_url = COALESCE(NULLIF(?, ''), avatar_url)
+       WHERE id = ?`,
+      [username, cleanEmail, provider, providerId, avatarUrl, rows[0].id]
+    );
+    await pool.query('INSERT IGNORE INTO user_settings (user_id) VALUES (?)', [rows[0].id]);
+    [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [rows[0].id]);
+  }
+
+  const user = rows[0];
+  const token = signToken({ userId: user.id, email: user.email });
+  return {
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      bio: user.bio || '',
+      avatarUrl: user.avatar_url || '',
+    },
+  };
+}
+
 function getLanIp() {
   for (const ifaces of Object.values(os.networkInterfaces())) {
     for (const iface of ifaces || []) {
@@ -155,13 +199,22 @@ const server = http.createServer(async (req, res) => {
       if (!username || !email || !password) {
         return sendJson(res, 400, { error: 'username, email, and password are required' });
       }
+      const cleanEmail = email.trim().toLowerCase();
+      const [existing] = await pool.query('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1', [
+        cleanEmail,
+      ]);
+      if (existing.length > 0) {
+        return sendJson(res, 409, {
+          error: 'An account with this email already exists. Please sign in.',
+        });
+      }
       const hashed = hashPassword(password);
       const [result] = await pool.query(
         'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
-        [username.trim(), email.trim().toLowerCase(), hashed, bio]
+        [username.trim(), cleanEmail, hashed, bio]
       );
       await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [result.insertId]);
-      const user = { id: result.insertId, username: username.trim(), email: email.trim().toLowerCase() };
+      const user = { id: result.insertId, username: username.trim(), email: cleanEmail };
       const token = signToken({ userId: user.id, email: user.email });
       return sendJson(res, 201, { success: true, token, user });
     }
@@ -172,9 +225,11 @@ const server = http.createServer(async (req, res) => {
       if (!email || !password) {
         return sendJson(res, 400, { error: 'email and password are required' });
       }
-      const [rows] = await pool.query('SELECT * FROM users WHERE email = ? LIMIT 1', [
-        email.trim().toLowerCase(),
-      ]);
+      const identifier = email.trim().toLowerCase();
+      const [rows] = await pool.query(
+        'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
+        [identifier, identifier]
+      );
       if (rows.length === 0 || !verifyPassword(password, rows[0].password)) {
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
@@ -191,6 +246,42 @@ const server = http.createServer(async (req, res) => {
           avatarUrl: user.avatar_url || '',
         },
       });
+    }
+
+    // 3b. POST /api/auth/google
+    if (req.method === 'POST' && pathname === '/api/auth/google') {
+      const { idToken, accessToken } = await readBody(req);
+      if (!idToken && !accessToken) {
+        return sendJson(res, 400, { error: 'idToken or accessToken is required' });
+      }
+
+      let profile;
+      if (idToken) {
+        const gRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
+        if (!gRes.ok) return sendJson(res, 401, { error: 'Invalid Google idToken' });
+        profile = await gRes.json();
+      } else {
+        const gRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!gRes.ok) return sendJson(res, 401, { error: 'Invalid Google accessToken' });
+        profile = await gRes.json();
+      }
+
+      if (!profile.email || !profile.sub) {
+        return sendJson(res, 401, { error: 'Google account missing email or sub' });
+      }
+
+      const authResult = await findOrCreateSocialUser({
+        provider: 'google',
+        providerId: String(profile.sub),
+        email: profile.email,
+        username: profile.name || profile.email.split('@')[0],
+        avatarUrl: profile.picture || '',
+      });
+      return sendJson(res, 200, { success: true, ...authResult });
     }
 
     // 4. GET /api/profile/:userId
@@ -256,6 +347,17 @@ const server = http.createServer(async (req, res) => {
       }
 
       return sendJson(res, 200, { success: true });
+    }
+
+    // 5b. DELETE /api/account/:userId (deletes user + cascades all user data across all tables)
+    if (req.method === 'DELETE' && parts[0] === 'api' && parts[1] === 'account') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      await pool.query('DELETE FROM users WHERE id = ?', [userId]);
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Account and all user data permanently deleted',
+      });
     }
 
     // 6. GET /api/skills

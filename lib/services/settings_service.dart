@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../models/learning_preferences.dart';
 import '../models/notification_settings.dart';
 import '../models/user_profile.dart';
@@ -155,5 +156,15 @@ class SettingsService {
     deleteLocalAccountData();
     AssessmentService.instance.clearHistory();
     CourseTrackingService.instance.clearAllCourses();
+  }
+
+  /// Permanently deletes the user's account in MySQL and clears all local & Google session data.
+  Future<bool> deleteAccountEverywhere() async {
+    final deletedRemote = await ApiService.instance.deleteAccount();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
+    clearAllLocalData();
+    return deletedRemote;
   }
 }

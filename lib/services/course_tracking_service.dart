@@ -87,6 +87,14 @@ class CourseTrackingService {
       difficulty: course.difficulty,
       totalEstimatedHours: course.totalEstimatedHours,
       completedPhaseIndices: course.completedPhaseIndices.toList(),
+      stages: [
+        for (int i = 0; i < course.phases.length; i++)
+          {
+            'title': course.phases[i].title,
+            'description': course.phases[i].description,
+            'status': course.completedPhaseIndices.contains(i) ? 'Completed' : 'Not Started',
+          }
+      ],
       isActive: course.isActive,
     );
   }
@@ -127,6 +135,14 @@ class CourseTrackingService {
       description: course.description,
       difficulty: course.difficulty,
       totalEstimatedHours: course.totalEstimatedHours,
+      stages: [
+        for (int i = 0; i < course.phases.length; i++)
+          {
+            'title': course.phases[i].title,
+            'description': course.phases[i].description,
+            'status': course.completedPhaseIndices.contains(i) ? 'Completed' : 'Not Started',
+          }
+      ],
       isActive: course.isActive,
     );
   }

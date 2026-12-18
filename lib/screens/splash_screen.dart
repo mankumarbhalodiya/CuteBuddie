@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/local_session_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'auth/login_screen.dart';
+import 'main_nav_container.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -53,9 +55,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     Timer(const Duration(milliseconds: 2600), () {
       if (mounted) {
+        final session = LocalSessionService.instance;
+        final hasValidSession =
+            session.isLoggedIn && (session.authToken?.isNotEmpty ?? false);
+        final nextScreen =
+            hasValidSession ? const MainNavContainer() : const LoginScreen();
+
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) => const LoginScreen(),
+            pageBuilder: (context, animation, secondaryAnimation) => nextScreen,
             transitionsBuilder: (context, animation, secondaryAnimation, child) {
               final fadeTransition = FadeTransition(
                 opacity: CurvedAnimation(

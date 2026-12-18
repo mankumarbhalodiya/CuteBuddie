@@ -100,6 +100,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () {
+              SettingsService.instance.deleteLocalAccountData();
               Navigator.pop(dialogCtx);
               // Cleanly pop back to root and replace with login so back navigation cannot reopen authenticated pages
               Navigator.of(context).pushAndRemoveUntil(
@@ -136,7 +137,7 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
         content: const Text(
-          'Account deletion is not available until backend account management is connected.\n\nYou can clear your local device data instead to reset all progress.',
+          'This will permanently delete your account, profile, roadmaps, and assessment history from both this device and the MySQL server. This action cannot be undone.',
           style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.45),
         ),
         actions: [
@@ -145,12 +146,13 @@ class SettingsScreen extends StatelessWidget {
             child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
-            onPressed: () {
-              SettingsService.instance.clearAllLocalData();
+            onPressed: () async {
               Navigator.pop(dialogCtx);
+              await SettingsService.instance.deleteAccountEverywhere();
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: const Text('Local account data deleted'),
+                  content: const Text('Account and all data permanently deleted'),
                   backgroundColor: Colors.redAccent,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

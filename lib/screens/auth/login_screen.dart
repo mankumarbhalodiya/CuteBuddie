@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/api_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../services/local_session_service.dart';
@@ -36,11 +38,75 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     super.dispose();
   }
 
+  Future<void> _completeAuthSuccess(
+    Map<String, dynamic> res, {
+    required String fallbackEmail,
+    required String fallbackName,
+    required String message,
+  }) async {
+    final user = res['user'] as Map<String, dynamic>;
+    final userId = (user['id'] as num).toInt();
+    final resolvedName = (user['username'] as String?) ?? fallbackName;
+    final resolvedEmail = (user['email'] as String?) ?? fallbackEmail;
+
+    await LocalSessionService.instance.saveUserSession(
+      userId: userId,
+      username: resolvedName,
+      email: resolvedEmail,
+      authToken: res['token'] as String?,
+    );
+
+    final cur = SettingsService.instance.userProfile;
+    SettingsService.instance.updateUserProfile(
+      cur.copyWith(
+        email: resolvedEmail,
+        username: resolvedName,
+        avatarUrl: (user['avatarUrl'] as String?) ?? cur.avatarUrl,
+      ),
+    );
+
+    await Future.wait([
+      SettingsService.instance.syncFromBackend(userId),
+      CourseTrackingService.instance.syncFromBackend(userId),
+    ]);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.matchaBrew,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const MainNavContainer()),
+    );
+  }
+
+  void _showAuthError(String errorMsg) {
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(errorMsg),
+        backgroundColor: Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
   void _submitForm() async {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isLoading = true);
 
-      final email = _emailController.text.trim();
+      final email = _isSignUp
+          ? _emailController.text.trim()
+          : _usernameController.text.trim();
       final password = _passwordController.text;
       final username = _usernameController.text.trim().isNotEmpty
           ? _usernameController.text.trim()
@@ -60,84 +126,261 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       if (!mounted) return;
 
       if (res['success'] == true) {
-        final user = res['user'] as Map<String, dynamic>;
-        final userId = (user['id'] as num).toInt();
-        final resolvedName = (user['username'] as String?) ?? username;
-        final resolvedEmail = (user['email'] as String?) ?? email;
-
-        await LocalSessionService.instance.saveUserSession(
-          userId: userId,
-          username: resolvedName,
-          email: resolvedEmail,
-          authToken: res['token'] as String?,
-        );
-
-        final cur = SettingsService.instance.userProfile;
-        SettingsService.instance.updateUserProfile(
-          cur.copyWith(email: resolvedEmail, username: resolvedName),
-        );
-
-        await Future.wait([
-          SettingsService.instance.syncFromBackend(userId),
-          CourseTrackingService.instance.syncFromBackend(userId),
-        ]);
-
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_isSignUp ? 'Account created successfully!' : 'Welcome back!'),
-            backgroundColor: AppTheme.matchaBrew,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainNavContainer()),
+        await _completeAuthSuccess(
+          res,
+          fallbackEmail: email,
+          fallbackName: username,
+          message: _isSignUp ? 'Account created successfully!' : 'Welcome back!',
         );
       } else {
-        setState(() => _isLoading = false);
-        final errorMsg = (res['error'] as String?) ?? 'Authentication failed';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        _showAuthError((res['error'] as String?) ?? 'Authentication failed');
       }
     }
   }
 
   void _handleSocialAuth(String provider) async {
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 1000));
-    if (mounted) {
-      setState(() => _isLoading = false);
+    try {
+      if (provider == 'Google') {
+        final googleSignIn = GoogleSignIn(
+          clientId: kIsWeb
+              ? '891467144805-vth4nkvol73mj1mts9bgv2563ojqu0hu.apps.googleusercontent.com'
+              : null,
+          scopes: ['email', 'profile'],
+        );
+        // Clear cached account so Google always prompts the user to choose an email
+        try {
+          await googleSignIn.signOut();
+        } catch (_) {}
+        final account = await googleSignIn.signIn();
+        if (account == null) {
+          if (mounted) setState(() => _isLoading = false);
+          return;
+        }
+        if (!mounted) return;
+        setState(() => _isLoading = false);
 
-      final cur = SettingsService.instance.userProfile;
-      SettingsService.instance.updateUserProfile(
-        cur.copyWith(
-          email: 'learner@$provider.com'.toLowerCase(),
-          username: '$provider Learner',
-        ),
-      );
+        final confirmed = await _showGoogleConfirmDialog(account);
+        if (confirmed != true) {
+          try {
+            await googleSignIn.signOut();
+          } catch (_) {}
+          return;
+        }
+        if (!mounted) return;
+        setState(() => _isLoading = true);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Signed in with $provider'),
-          backgroundColor: AppTheme.matchaBrew,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainNavContainer()),
-      );
+        final auth = await account.authentication;
+        final res = await ApiService.instance.loginWithGoogle(
+          idToken: auth.idToken,
+          accessToken: auth.accessToken,
+        );
+        if (res['success'] == true) {
+          await _completeAuthSuccess(
+            res,
+            fallbackEmail: account.email,
+            fallbackName: account.displayName ?? account.email.split('@')[0],
+            message: 'Signed in with Google',
+          );
+        } else {
+          _showAuthError((res['error'] as String?) ?? 'Google sign-in failed');
+        }
+      }
+    } catch (e) {
+      _showAuthError('$provider sign-in error: $e');
     }
+  }
+
+  Future<bool?> _showGoogleConfirmDialog(GoogleSignInAccount account) {
+    final displayName =
+        (account.displayName?.trim().isNotEmpty ?? false)
+            ? account.displayName!.trim()
+            : account.email.split('@')[0];
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: AppTheme.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const GoogleLogo(size: 18),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Sign in with Google',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 24, color: AppTheme.borderLight),
+                Row(
+                  children: [
+                    const AppLogo(size: 36, showText: false),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Sign in to CuteBuddie',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.backgroundLight,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.borderLight),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 12,
+                        backgroundColor: AppTheme.matchaBrew.withValues(alpha: 0.15),
+                        backgroundImage: (account.photoUrl != null && account.photoUrl!.isNotEmpty)
+                            ? NetworkImage(account.photoUrl!)
+                            : null,
+                        child: (account.photoUrl == null || account.photoUrl!.isEmpty)
+                            ? Text(
+                                displayName[0].toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.matchaBrew,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          account.email,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  "You'll share this info about you",
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline_rounded, size: 20, color: AppTheme.textSecondary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          const Text(
+                            'Name and profile picture',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.email_outlined, size: 20, color: AppTheme.textSecondary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            account.email,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          const Text(
+                            'Email address',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          side: const BorderSide(color: AppTheme.borderLight),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                        onPressed: () => Navigator.of(dialogCtx).pop(false),
+                        child: const Text('Cancel', style: TextStyle(color: AppTheme.textPrimary)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.matchaBrew,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                        onPressed: () => Navigator.of(dialogCtx).pop(true),
+                        child: const Text('Continue', style: TextStyle(color: AppTheme.white)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showForgotPasswordDialog() {
@@ -231,25 +474,25 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // Logo & Header
-                  const AppLogo(size: 40),
-                  const SizedBox(height: 16),
+                  const AppLogo(size: 38),
+                  const SizedBox(height: 12),
                   Text(
                     _isSignUp ? 'Create an Account' : 'Welcome Back',
                     style: const TextStyle(
-                      fontSize: 26,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textPrimary,
                       letterSpacing: -0.5,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     _isSignUp
                         ? 'Join Evidence-Based Skill Roadmap Platform'
@@ -260,20 +503,20 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                       color: AppTheme.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
 
                   // Main Auth Form Card
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: AppTheme.cardLight,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: AppTheme.borderLight, width: 1),
                       boxShadow: [
                         BoxShadow(
                           color: AppTheme.matchaBrew.withValues(alpha: 0.08),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
                         ),
                       ],
                     ),
@@ -291,13 +534,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                               color: AppTheme.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           TextFormField(
                             controller: _usernameController,
                             textInputAction: TextInputAction.next,
+                            style: const TextStyle(fontSize: 14),
                             decoration: InputDecoration(
                               hintText: _isSignUp ? 'e.g. alex_dev' : 'Enter username or email',
-                              prefixIcon: const Icon(Icons.person_outline_rounded),
+                              prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
@@ -306,7 +551,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                               return null;
                             },
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
 
                           // Email Field (If Sign Up)
                           if (_isSignUp) ...[
@@ -318,14 +563,16 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                 color: AppTheme.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
+                              style: const TextStyle(fontSize: 14),
                               decoration: const InputDecoration(
                                 hintText: 'alex@example.com',
-                                prefixIcon: Icon(Icons.email_outlined),
+                                prefixIcon: Icon(Icons.email_outlined, size: 20),
+                                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                               ),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
@@ -471,14 +718,14 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
 
                   // Divider
                   Row(
                     children: [
                       const Expanded(child: Divider(color: AppTheme.borderLight)),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Text(
                           _isSignUp ? 'OR SIGN UP WITH' : 'OR SIGN IN WITH',
                           style: const TextStyle(
@@ -493,67 +740,34 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     ],
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-                  // Social Auth Buttons
-                  Row(
-                    children: [
-                      // Google Button
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _handleSocialAuth('Google'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: const BorderSide(color: AppTheme.borderLight, width: 1.2),
-                            backgroundColor: AppTheme.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: const GoogleLogo(size: 20),
-                          label: const Text(
-                            'Google',
-                            style: TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
+                  // Google Sign-In Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _isLoading ? null : () => _handleSocialAuth('Google'),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppTheme.borderLight, width: 1.2),
+                        backgroundColor: AppTheme.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      const SizedBox(width: 12),
-
-                      // Facebook Button
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _handleSocialAuth('Facebook'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: const BorderSide(color: AppTheme.borderLight, width: 1.2),
-                            backgroundColor: AppTheme.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.facebook_rounded,
-                            color: AppTheme.facebookBlue,
-                            size: 22,
-                          ),
-                          label: const Text(
-                            'Facebook',
-                            style: TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
+                      icon: const GoogleLogo(size: 20),
+                      label: const Text(
+                        'Continue with Google',
+                        style: TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
                         ),
                       ),
-                    ],
+                    ),
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
 
                   // Toggle Login / Sign Up mode
                   Row(
