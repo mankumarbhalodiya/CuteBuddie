@@ -77,6 +77,18 @@ class CourseTrackingService {
     if (course.isActive) {
       _syncActiveSkill(course);
     }
+
+    ApiService.instance.enrollCourse(
+      courseId: course.id,
+      title: course.title,
+      languageName: course.languageName,
+      category: course.category,
+      description: course.description,
+      difficulty: course.difficulty,
+      totalEstimatedHours: course.totalEstimatedHours,
+      completedPhaseIndices: course.completedPhaseIndices.toList(),
+      isActive: course.isActive,
+    );
   }
 
   void enrollCustomCourse(EnrolledCourse course) {
@@ -218,16 +230,63 @@ class CourseTrackingService {
     );
   }
 
+  /// Syncs enrolled courses, milestone progress, and quiz scores from MySQL
+  Future<void> syncFromBackend([int? userId]) async {
+    final rows = await ApiService.instance.fetchEnrolledCourses(
+      userId ?? ApiService.instance.currentUserId,
+    );
+    if (rows == null || rows.isEmpty) return;
+
+    final synced = <EnrolledCourse>[];
+    for (final row in rows) {
+      final title = (row['title'] as String?) ?? '';
+      final langName = (row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python';
+      final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
+      final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
+      final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();
+
+      synced.add(template.copyWith(
+        id: row['id']?.toString() ?? template.id,
+        title: title.isNotEmpty ? title : template.title,
+        languageName: langName,
+        category: (row['category'] as String?) ?? template.category,
+        description: (row['skill_description'] as String?)?.isNotEmpty == true
+            ? row['skill_description'] as String
+            : template.description,
+        difficulty: (row['level'] as String?) ?? template.difficulty,
+        totalEstimatedHours: (row['totalEstimatedHours'] as num?)?.toInt() ?? template.totalEstimatedHours,
+        enrolledAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? template.enrolledAt,
+        completedPhaseIndices: completedSet,
+        isActive: row['isActive'] == true || row['is_active'] == 1,
+      ));
+    }
+
+    _enrolledCourses
+      ..clear()
+      ..addAll(synced);
+    enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+
+    final currentActive = activeCourse;
+    if (currentActive != null) {
+      _syncActiveSkill(currentActive);
+    }
+  }
+
   void setActiveCourse(String skillTitle) {
+    String? activeId;
     for (int i = 0; i < _enrolledCourses.length; i++) {
       final matches = _enrolledCourses[i].title.toLowerCase() == skillTitle.toLowerCase() ||
                       _enrolledCourses[i].languageName.toLowerCase() == skillTitle.toLowerCase();
       _enrolledCourses[i] = _enrolledCourses[i].copyWith(isActive: matches);
       if (matches) {
+        activeId = _enrolledCourses[i].id;
         _syncActiveSkill(_enrolledCourses[i]);
       }
     }
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    if (activeId != null) {
+      ApiService.instance.setActiveCourse(courseId: activeId);
+    }
   }
 
   void _syncActiveSkill(EnrolledCourse course) {

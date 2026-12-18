@@ -10,15 +10,18 @@ class ApiService {
   ApiService._internal();
   static final ApiService instance = ApiService._internal();
 
-  /// Default backend URL determination
+  /// Default backend URL determination.
+  /// Override at build/run time with: --dart-define=API_BASE_URL=http://<YOUR_IP>:5000/api
   static String get defaultBaseUrl {
+    const envUrl = String.fromEnvironment('API_BASE_URL');
+    if (envUrl.isNotEmpty) return envUrl;
     if (kIsWeb) {
       return 'http://localhost:5000/api';
     }
     try {
       if (Platform.isAndroid) {
-        // Android emulator loopback alias to host machine
-        return 'http://10.0.2.2:5000/api';
+        // Host machine LAN IP so physical phones on Wi-Fi can connect without USB
+        return 'http://10.141.47.148:5000/api';
       }
     } catch (_) {
       // Platform not supported or web
@@ -28,6 +31,20 @@ class ApiService {
 
   String _baseUrl = defaultBaseUrl;
   String get baseUrl => _baseUrl;
+
+  int _currentUserId = 1;
+  int get currentUserId => _currentUserId;
+
+  String? _authToken;
+  String? get authToken => _authToken;
+
+  void setCurrentUserId(int userId) {
+    _currentUserId = userId;
+  }
+
+  void setAuthToken(String? token) {
+    _authToken = token;
+  }
 
   void setBaseUrl(String url) {
     _baseUrl = url.endsWith('/') ? '${url.substring(0, url.length - 1)}/api' : url;
@@ -39,6 +56,8 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        if (_authToken != null && _authToken!.isNotEmpty)
+          'Authorization': 'Bearer $_authToken',
       };
 
   // -------------------------------------------------------------
@@ -57,12 +76,78 @@ class ApiService {
   }
 
   // -------------------------------------------------------------
-  // User Profile
+  // Authentication (Register & Login)
   // -------------------------------------------------------------
-  Future<UserProfile?> fetchUserProfile([int userId = 1]) async {
+  Future<Map<String, dynamic>> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
     try {
       final response = await _client
-          .get(Uri.parse('$_baseUrl/profile/$userId'), headers: _headers)
+          .post(
+            Uri.parse('$_baseUrl/register'),
+            headers: _headers,
+            body: jsonEncode({
+              'username': username,
+              'email': email,
+              'password': password,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 201 && data['success'] == true) {
+        final user = data['user'] as Map<String, dynamic>;
+        _currentUserId = (user['id'] as num).toInt();
+        _authToken = data['token'] as String?;
+        return {'success': true, 'token': _authToken, 'user': user};
+      }
+      return {'success': false, 'error': data['error'] ?? 'Registration failed'};
+    } catch (e) {
+      debugPrint('[ApiService] register failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/login'),
+            headers: _headers,
+            body: jsonEncode({
+              'email': email,
+              'password': password,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['success'] == true) {
+        final user = data['user'] as Map<String, dynamic>;
+        _currentUserId = (user['id'] as num).toInt();
+        _authToken = data['token'] as String?;
+        return {'success': true, 'token': _authToken, 'user': user};
+      }
+      return {'success': false, 'error': data['error'] ?? 'Invalid credentials'};
+    } catch (e) {
+      debugPrint('[ApiService] login failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
+  // -------------------------------------------------------------
+  // User Profile
+  // -------------------------------------------------------------
+  Future<UserProfile?> fetchUserProfile([int? userId]) async {
+    final uid = userId ?? _currentUserId;
+    try {
+      final response = await _client
+          .get(Uri.parse('$_baseUrl/profile/$uid'), headers: _headers)
           .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
@@ -75,11 +160,12 @@ class ApiService {
     return null;
   }
 
-  Future<bool> updateUserProfile(UserProfile profile, [int userId = 1]) async {
+  Future<bool> updateUserProfile(UserProfile profile, [int? userId]) async {
+    final uid = userId ?? _currentUserId;
     try {
       final response = await _client
           .put(
-            Uri.parse('$_baseUrl/profile/$userId'),
+            Uri.parse('$_baseUrl/profile/$uid'),
             headers: _headers,
             body: jsonEncode(profile.toMap()),
           )
@@ -95,10 +181,11 @@ class ApiService {
   // -------------------------------------------------------------
   // Settings & Preferences
   // -------------------------------------------------------------
-  Future<Map<String, dynamic>?> fetchUserSettings([int userId = 1]) async {
+  Future<Map<String, dynamic>?> fetchUserSettings([int? userId]) async {
+    final uid = userId ?? _currentUserId;
     try {
       final response = await _client
-          .get(Uri.parse('$_baseUrl/settings/$userId'), headers: _headers)
+          .get(Uri.parse('$_baseUrl/settings/$uid'), headers: _headers)
           .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
@@ -111,12 +198,13 @@ class ApiService {
   }
 
   Future<bool> updateUserSettings({
-    int userId = 1,
+    int? userId,
     String? themeMode,
     String? language,
     LearningPreferences? learningPreferences,
     NotificationSettings? notificationSettings,
   }) async {
+    final uid = userId ?? _currentUserId;
     try {
       final payload = <String, dynamic>{};
       if (themeMode != null) payload['themeMode'] = themeMode;
@@ -130,7 +218,7 @@ class ApiService {
 
       final response = await _client
           .put(
-            Uri.parse('$_baseUrl/settings/$userId'),
+            Uri.parse('$_baseUrl/settings/$uid'),
             headers: _headers,
             body: jsonEncode(payload),
           )
@@ -146,10 +234,11 @@ class ApiService {
   // -------------------------------------------------------------
   // Enrolled Courses & Roadmaps
   // -------------------------------------------------------------
-  Future<List<Map<String, dynamic>>?> fetchEnrolledCourses([int userId = 1]) async {
+  Future<List<Map<String, dynamic>>?> fetchEnrolledCourses([int? userId]) async {
+    final uid = userId ?? _currentUserId;
     try {
       final response = await _client
-          .get(Uri.parse('$_baseUrl/courses/$userId'), headers: _headers)
+          .get(Uri.parse('$_baseUrl/roadmaps/$uid'), headers: _headers)
           .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
@@ -170,48 +259,73 @@ class ApiService {
     required String description,
     String difficulty = 'Beginner to Advanced',
     int totalEstimatedHours = 72,
+    List<int> completedPhaseIndices = const [0],
     bool isActive = false,
-    int userId = 1,
+    int? userId,
   }) async {
     try {
       final response = await _client
           .post(
-            Uri.parse('$_baseUrl/courses/enroll'),
+            Uri.parse('$_baseUrl/roadmaps'),
             headers: _headers,
             body: jsonEncode({
-              'id': courseId,
-              'userId': userId,
+              'userId': userId ?? _currentUserId,
               'title': title,
-              'languageName': languageName,
+              'skillName': languageName.isNotEmpty ? languageName : title,
               'category': category,
-              'description': description,
-              'difficulty': difficulty,
-              'totalEstimatedHours': totalEstimatedHours,
+              'level': difficulty,
               'isActive': isActive,
             }),
           )
           .timeout(const Duration(seconds: 4));
 
-      return response.statusCode == 200;
+      return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
       debugPrint('[ApiService] enrollCourse failed: $e');
       return false;
     }
   }
 
-  Future<bool> updateMilestoneProgress({
+  Future<bool> setActiveCourse({
     required String courseId,
-    required List<int> completedPhaseIndices,
-    int userId = 1,
+    String? title,
+    int? userId,
   }) async {
     try {
       final response = await _client
           .post(
-            Uri.parse('$_baseUrl/courses/progress'),
+            Uri.parse('$_baseUrl/roadmaps'),
             headers: _headers,
             body: jsonEncode({
-              'userId': userId,
-              'courseId': courseId,
+              'userId': userId ?? _currentUserId,
+              'title': title ?? courseId,
+              'skillName': title ?? courseId,
+              'isActive': true,
+            }),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] setActiveCourse failed: $e');
+      return false;
+    }
+  }
+
+  Future<bool> updateMilestoneProgress({
+    required String courseId,
+    String? title,
+    required List<int> completedPhaseIndices,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/roadmaps/stage-progress'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              'title': title ?? courseId,
               'completedPhaseIndices': completedPhaseIndices,
             }),
           )
@@ -230,29 +344,18 @@ class ApiService {
     required int quizEarnedPoints,
     required int quizTotalPoints,
     required String quizLevel,
-    int userId = 1,
+    int? userId,
   }) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('$_baseUrl/courses/quiz'),
-            headers: _headers,
-            body: jsonEncode({
-              'userId': userId,
-              'courseId': courseId,
-              'quizScore': quizScore,
-              'quizEarnedPoints': quizEarnedPoints,
-              'quizTotalPoints': quizTotalPoints,
-              'quizLevel': quizLevel,
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
-
-      return response.statusCode == 200;
-    } catch (e) {
-      debugPrint('[ApiService] saveQuizScore failed: $e');
-      return false;
-    }
+    return saveAssessmentResult(
+      assessmentId: courseId,
+      title: courseId,
+      category: 'General',
+      scorePercentage: quizScore,
+      earnedPoints: quizEarnedPoints,
+      totalPoints: quizTotalPoints,
+      level: quizLevel,
+      userId: userId,
+    );
   }
 
   // -------------------------------------------------------------
@@ -267,7 +370,7 @@ class ApiService {
     required int totalPoints,
     required String level,
     List<Map<String, dynamic>>? topicBreakdown,
-    int userId = 1,
+    int? userId,
   }) async {
     try {
       final response = await _client
@@ -275,7 +378,7 @@ class ApiService {
             Uri.parse('$_baseUrl/assessments/submit'),
             headers: _headers,
             body: jsonEncode({
-              'userId': userId,
+              'userId': userId ?? _currentUserId,
               'assessmentId': assessmentId,
               'title': title,
               'category': category,
@@ -288,7 +391,7 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 4));
 
-      return response.statusCode == 200;
+      return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
       debugPrint('[ApiService] saveAssessmentResult failed: $e');
       return false;

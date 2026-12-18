@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
+import '../../services/course_tracking_service.dart';
+import '../../services/local_session_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
@@ -36,25 +39,51 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   void _submitForm() async {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isLoading = true);
-      // Simulate auth request network latency
-      await Future.delayed(const Duration(milliseconds: 1200));
 
-      if (mounted) {
-        setState(() => _isLoading = false);
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+      final username = _usernameController.text.trim().isNotEmpty
+          ? _usernameController.text.trim()
+          : (email.contains('@') ? email.split('@')[0] : 'Learner');
 
-        final email = _emailController.text.trim();
-        final username = _usernameController.text.trim().isNotEmpty
-            ? _usernameController.text.trim()
-            : (email.contains('@') ? email.split('@')[0] : 'Learner');
-        if (email.isNotEmpty) {
-          final cur = SettingsService.instance.userProfile;
-          SettingsService.instance.updateUserProfile(
-            cur.copyWith(
-              email: email,
+      final res = _isSignUp
+          ? await ApiService.instance.register(
               username: username,
-            ),
-          );
-        }
+              email: email,
+              password: password,
+            )
+          : await ApiService.instance.login(
+              email: email,
+              password: password,
+            );
+
+      if (!mounted) return;
+
+      if (res['success'] == true) {
+        final user = res['user'] as Map<String, dynamic>;
+        final userId = (user['id'] as num).toInt();
+        final resolvedName = (user['username'] as String?) ?? username;
+        final resolvedEmail = (user['email'] as String?) ?? email;
+
+        await LocalSessionService.instance.saveUserSession(
+          userId: userId,
+          username: resolvedName,
+          email: resolvedEmail,
+          authToken: res['token'] as String?,
+        );
+
+        final cur = SettingsService.instance.userProfile;
+        SettingsService.instance.updateUserProfile(
+          cur.copyWith(email: resolvedEmail, username: resolvedName),
+        );
+
+        await Future.wait([
+          SettingsService.instance.syncFromBackend(userId),
+          CourseTrackingService.instance.syncFromBackend(userId),
+        ]);
+
+        if (!mounted) return;
+        setState(() => _isLoading = false);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -67,6 +96,17 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const MainNavContainer()),
+        );
+      } else {
+        setState(() => _isLoading = false);
+        final errorMsg = (res['error'] as String?) ?? 'Authentication failed';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
         );
       }
     }

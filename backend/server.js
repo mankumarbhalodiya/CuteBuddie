@@ -1,0 +1,642 @@
+const http = require('node:http');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { pool, testConnection } = require('./db');
+
+const PORT = parseInt(process.env.PORT || '5000', 10);
+const AUTH_SECRET = process.env.AUTH_SECRET || 'cutebuddie_dev_secret_change_me';
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Accept,Authorization',
+  });
+  res.end(JSON.stringify(data));
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input).toString('base64url');
+}
+
+function signToken(payload, expiresInSeconds = 60 * 60 * 24 * 90) {
+  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const body = base64UrlEncode(JSON.stringify({ ...payload, exp }));
+  const sig = crypto
+    .createHmac('sha256', AUTH_SECRET)
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+function verifyToken(req) {
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  const segments = token.split('.');
+  if (segments.length !== 3) return null;
+
+  const [header, body, sig] = segments;
+  const expected = crypto
+    .createHmac('sha256', AUTH_SECRET)
+    .update(`${header}.${body}`)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload.userId || (payload.exp && payload.exp < Math.floor(Date.now() / 1000))) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function requireAuth(req, res, targetUserId) {
+  const payload = verifyToken(req);
+  if (!payload) {
+    sendJson(res, 401, { error: 'Unauthorized: valid Bearer token required' });
+    return null;
+  }
+  if (targetUserId !== undefined && Number(targetUserId) !== Number(payload.userId)) {
+    sendJson(res, 403, { error: 'Forbidden: cannot access another user data' });
+    return null;
+  }
+  return payload;
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 1e6) reject(new Error('Payload too large'));
+    });
+    req.on('end', () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, stored) {
+  const [salt, keyHex] = (stored || '').split(':');
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derived = crypto.scryptSync(password, salt, 32);
+  if (keyBuf.length !== derived.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derived);
+}
+
+function getLanIp() {
+  for (const ifaces of Object.values(os.networkInterfaces())) {
+    for (const iface of ifaces || []) {
+      if (iface.family === 'IPv4' && !iface.internal) return iface.address;
+    }
+  }
+  return 'localhost';
+}
+
+async function resolveSkillId(skillId, skillName, category = 'General') {
+  if (skillId) return Number(skillId);
+  if (!skillName) return null;
+  const [rows] = await pool.query(
+    'SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) LIMIT 1',
+    [skillName]
+  );
+  if (rows.length > 0) return rows[0].id;
+  const [ins] = await pool.query(
+    'INSERT INTO skills (skill_name, category, description) VALUES (?, ?, ?)',
+    [skillName, category, `${skillName} learning track`]
+  );
+  return ins.insertId;
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return sendJson(res, 204, {});
+
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  const parts = pathname.split('/').filter(Boolean);
+
+  try {
+    // 1. GET /api/health
+    if (req.method === 'GET' && pathname === '/api/health') {
+      return sendJson(res, 200, {
+        status: 'ok',
+        message: 'Learning Roadmap API is running',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    // 2. POST /api/register
+    if (req.method === 'POST' && pathname === '/api/register') {
+      const { username, email, password, bio = '' } = await readBody(req);
+      if (!username || !email || !password) {
+        return sendJson(res, 400, { error: 'username, email, and password are required' });
+      }
+      const hashed = hashPassword(password);
+      const [result] = await pool.query(
+        'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
+        [username.trim(), email.trim().toLowerCase(), hashed, bio]
+      );
+      await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [result.insertId]);
+      const user = { id: result.insertId, username: username.trim(), email: email.trim().toLowerCase() };
+      const token = signToken({ userId: user.id, email: user.email });
+      return sendJson(res, 201, { success: true, token, user });
+    }
+
+    // 3. POST /api/login
+    if (req.method === 'POST' && pathname === '/api/login') {
+      const { email, password } = await readBody(req);
+      if (!email || !password) {
+        return sendJson(res, 400, { error: 'email and password are required' });
+      }
+      const [rows] = await pool.query('SELECT * FROM users WHERE email = ? LIMIT 1', [
+        email.trim().toLowerCase(),
+      ]);
+      if (rows.length === 0 || !verifyPassword(password, rows[0].password)) {
+        return sendJson(res, 401, { error: 'Invalid email or password' });
+      }
+      const user = rows[0];
+      const token = signToken({ userId: user.id, email: user.email });
+      return sendJson(res, 200, {
+        success: true,
+        token,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          bio: user.bio || '',
+          avatarUrl: user.avatar_url || '',
+        },
+      });
+    }
+
+    // 4. GET /api/profile/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'profile') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [userRows] = await pool.query(
+        'SELECT id, username, email, bio, avatar_url, created_at FROM users WHERE id = ?',
+        [userId]
+      );
+      if (userRows.length === 0) return sendJson(res, 404, { error: 'User not found' });
+
+      const user = userRows[0];
+      const [skillRows] = await pool.query(
+        `SELECT s.skill_name FROM user_skills us
+         JOIN skills s ON s.id = us.skill_id
+         WHERE us.user_id = ?`,
+        [userId]
+      );
+      const [activeRows] = await pool.query(
+        'SELECT title FROM roadmaps WHERE user_id = ? AND is_active = TRUE LIMIT 1',
+        [userId]
+      );
+
+      return sendJson(res, 200, {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        bio: user.bio || '',
+        avatarUrl: user.avatar_url || '',
+        selectedSkills: skillRows.map((s) => s.skill_name),
+        activeRoadmap: activeRows.length > 0 ? activeRows[0].title : '',
+      });
+    }
+
+    // 5. PUT /api/profile/:userId
+    if (req.method === 'PUT' && parts[0] === 'api' && parts[1] === 'profile') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const { username, email, bio, avatarUrl, selectedSkills } = await readBody(req);
+
+      await pool.query(
+        `UPDATE users
+         SET username = COALESCE(?, username),
+             email = COALESCE(?, email),
+             bio = COALESCE(?, bio),
+             avatar_url = COALESCE(?, avatar_url)
+         WHERE id = ?`,
+        [username ?? null, email ?? null, bio ?? null, avatarUrl ?? null, userId]
+      );
+
+      if (Array.isArray(selectedSkills)) {
+        await pool.query('DELETE FROM user_skills WHERE user_id = ?', [userId]);
+        for (const name of selectedSkills) {
+          const skillId = await resolveSkillId(null, name);
+          if (skillId) {
+            await pool.query(
+              'INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)',
+              [userId, skillId]
+            );
+          }
+        }
+      }
+
+      return sendJson(res, 200, { success: true });
+    }
+
+    // 6. GET /api/skills
+    if (req.method === 'GET' && pathname === '/api/skills') {
+      const [rows] = await pool.query('SELECT * FROM skills ORDER BY id ASC');
+      return sendJson(res, 200, rows);
+    }
+
+    // 7. POST /api/user-skills
+    if (req.method === 'POST' && pathname === '/api/user-skills') {
+      const { userId = 1, skillIds, skillNames } = await readBody(req);
+      if (!requireAuth(req, res, userId)) return;
+      await pool.query('DELETE FROM user_skills WHERE user_id = ?', [userId]);
+
+      if (Array.isArray(skillIds)) {
+        for (const sid of skillIds) {
+          await pool.query('INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)', [
+            userId,
+            sid,
+          ]);
+        }
+      } else if (Array.isArray(skillNames)) {
+        for (const name of skillNames) {
+          const sid = await resolveSkillId(null, name);
+          if (sid) {
+            await pool.query('INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)', [
+              userId,
+              sid,
+            ]);
+          }
+        }
+      }
+
+      return sendJson(res, 200, { success: true });
+    }
+
+    // 8. GET /api/settings/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'settings') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [rows] = await pool.query('SELECT * FROM user_settings WHERE user_id = ?', [userId]);
+      if (rows.length === 0) return sendJson(res, 404, { error: 'Settings not found' });
+
+      const s = rows[0];
+      return sendJson(res, 200, {
+        themeMode: s.theme_mode,
+        language: s.language,
+        learningPreferences: {
+          dailyLearningTime: s.daily_learning_time,
+          primaryGoal: s.primary_goal,
+          experienceLevel: s.experience_level,
+        },
+        notificationSettings: {
+          learningReminders: Boolean(s.notifications_enabled),
+          dailyReminder: Boolean(s.notifications_enabled),
+          roadmapProgress: Boolean(s.notifications_enabled),
+          assessmentReminders: Boolean(s.notifications_enabled),
+        },
+      });
+    }
+
+    // 9. PUT /api/settings/:userId
+    if (req.method === 'PUT' && parts[0] === 'api' && parts[1] === 'settings') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const { themeMode, language, learningPreferences, notificationSettings, notificationsEnabled } =
+        await readBody(req);
+
+      const updates = [];
+      const values = [];
+
+      if (themeMode !== undefined) {
+        updates.push('theme_mode = ?');
+        values.push(themeMode);
+      }
+      if (language !== undefined) {
+        updates.push('language = ?');
+        values.push(language);
+      }
+      if (learningPreferences) {
+        if (learningPreferences.dailyLearningTime !== undefined) {
+          updates.push('daily_learning_time = ?');
+          values.push(learningPreferences.dailyLearningTime);
+        }
+        if (learningPreferences.primaryGoal !== undefined) {
+          updates.push('primary_goal = ?');
+          values.push(learningPreferences.primaryGoal);
+        }
+        if (learningPreferences.experienceLevel !== undefined) {
+          updates.push('experience_level = ?');
+          values.push(learningPreferences.experienceLevel);
+        }
+      }
+      const notifFlag =
+        notificationsEnabled ?? notificationSettings?.learningReminders;
+      if (notifFlag !== undefined) {
+        updates.push('notifications_enabled = ?');
+        values.push(Boolean(notifFlag));
+      }
+
+      if (updates.length > 0) {
+        values.push(userId);
+        await pool.query(`UPDATE user_settings SET ${updates.join(', ')} WHERE user_id = ?`, values);
+      }
+
+      return sendJson(res, 200, { success: true });
+    }
+
+    // 10. GET /api/courses/:skillId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'courses' && parts[2]) {
+      const skillId = parseInt(parts[2], 10);
+      const [rows] = await pool.query('SELECT * FROM courses WHERE skill_id = ? ORDER BY id ASC', [
+        skillId,
+      ]);
+      return sendJson(res, 200, rows);
+    }
+
+    // 11. GET /api/lessons/:courseId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'lessons' && parts[2]) {
+      const courseId = parseInt(parts[2], 10);
+      const [rows] = await pool.query(
+        'SELECT * FROM lessons WHERE course_id = ? ORDER BY lesson_order ASC',
+        [courseId]
+      );
+      return sendJson(res, 200, rows);
+    }
+
+    // 12. GET /api/roadmaps/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'roadmaps') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [roadmaps] = await pool.query(
+        `SELECT r.*, s.skill_name, s.category, s.description AS skill_description
+         FROM roadmaps r
+         JOIN skills s ON s.id = r.skill_id
+         WHERE r.user_id = ?
+         ORDER BY r.is_active DESC, r.id ASC`,
+        [userId]
+      );
+
+      for (const rm of roadmaps) {
+        const [stages] = await pool.query(
+          'SELECT * FROM roadmap_stages WHERE roadmap_id = ? ORDER BY stage_order ASC',
+          [rm.id]
+        );
+        rm.stages = stages;
+        rm.completedPhaseIndices = stages
+          .map((st, idx) => (st.status === 'Completed' ? idx : -1))
+          .filter((idx) => idx !== -1);
+        rm.isActive = Boolean(rm.is_active);
+      }
+
+      return sendJson(res, 200, roadmaps);
+    }
+
+    // 13. POST /api/roadmaps (create roadmap + stages, or update active/stage progress)
+    if (req.method === 'POST' && pathname === '/api/roadmaps') {
+      const body = await readBody(req);
+      const userId = body.userId || 1;
+      if (!requireAuth(req, res, userId)) return;
+      const title = body.title;
+      const level = body.level || 'Beginner';
+      const isActive = Boolean(body.isActive);
+      const skillId = await resolveSkillId(body.skillId, body.skillName || title, body.category);
+
+      if (!skillId || !title) {
+        return sendJson(res, 400, { error: 'skillId (or skillName) and title are required' });
+      }
+
+      if (isActive) {
+        await pool.query('UPDATE roadmaps SET is_active = FALSE WHERE user_id = ?', [userId]);
+      }
+
+      const [existing] = await pool.query(
+        'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?) LIMIT 1',
+        [userId, title]
+      );
+
+      let roadmapId;
+      if (existing.length > 0) {
+        roadmapId = existing[0].id;
+        await pool.query(
+          'UPDATE roadmaps SET level = ?, is_active = ? WHERE id = ?',
+          [level, isActive, roadmapId]
+        );
+      } else {
+        const [ins] = await pool.query(
+          'INSERT INTO roadmaps (user_id, skill_id, title, level, progress, is_active) VALUES (?, ?, ?, ?, 0, ?)',
+          [userId, skillId, title, level, isActive]
+        );
+        roadmapId = ins.insertId;
+
+        const stages = Array.isArray(body.stages) ? body.stages : [];
+        for (let i = 0; i < stages.length; i++) {
+          const st = stages[i];
+          await pool.query(
+            'INSERT INTO roadmap_stages (roadmap_id, title, description, stage_order, status) VALUES (?, ?, ?, ?, ?)',
+            [roadmapId, st.title, st.description || '', i + 1, st.status || (i === 0 ? 'In Progress' : 'Not Started')]
+          );
+        }
+      }
+
+      return sendJson(res, 200, { success: true, roadmapId });
+    }
+
+    // POST /api/roadmaps/stage-progress (update stage statuses & recalculate roadmap progress)
+    if (req.method === 'POST' && pathname === '/api/roadmaps/stage-progress') {
+      const { userId = 1, title, roadmapId, completedPhaseIndices = [] } = await readBody(req);
+      if (!requireAuth(req, res, userId)) return;
+      let targetId = roadmapId;
+      if (!targetId && title) {
+        const [rows] = await pool.query(
+          'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?) LIMIT 1',
+          [userId, title]
+        );
+        if (rows.length > 0) targetId = rows[0].id;
+      }
+      if (!targetId) return sendJson(res, 404, { error: 'Roadmap not found' });
+
+      const [stages] = await pool.query(
+        'SELECT id FROM roadmap_stages WHERE roadmap_id = ? ORDER BY stage_order ASC',
+        [targetId]
+      );
+      const completedSet = new Set(completedPhaseIndices.map(Number));
+      for (let i = 0; i < stages.length; i++) {
+        const status = completedSet.has(i) ? 'Completed' : 'Not Started';
+        await pool.query('UPDATE roadmap_stages SET status = ? WHERE id = ?', [status, stages[i].id]);
+      }
+
+      const pct = stages.length > 0 ? Math.round((completedSet.size / stages.length) * 100) : 0;
+      await pool.query('UPDATE roadmaps SET progress = ? WHERE id = ?', [pct, targetId]);
+
+      return sendJson(res, 200, { success: true, progress: pct });
+    }
+
+    // 14. GET /api/assessments/:skillId (never expose correct_answer)
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'assessments' && parts[2]) {
+      const skillId = parseInt(parts[2], 10);
+      const [rows] = await pool.query(
+        'SELECT id, skill_id, question, option_a, option_b, option_c, option_d, difficulty FROM assessments WHERE skill_id = ?',
+        [skillId]
+      );
+      return sendJson(res, 200, rows);
+    }
+
+    // 15. POST /api/assessments/submit (grades answers server-side if provided, or stores evaluated result; preserves history)
+    if (req.method === 'POST' && pathname === '/api/assessments/submit') {
+      const body = await readBody(req);
+      const userId = body.userId || 1;
+      if (!requireAuth(req, res, userId)) return;
+      const skillId = await resolveSkillId(body.skillId, body.title, body.category);
+
+      if (!skillId) {
+        return sendJson(res, 400, { error: 'skillId or title is required' });
+      }
+
+      let score = body.score ?? body.earnedPoints ?? 0;
+      let totalScore = body.totalScore ?? body.totalPoints ?? 0;
+      let percentage = body.percentage ?? body.scorePercentage ?? 0;
+      let level = body.level || 'Beginner';
+
+      if (body.answers && typeof body.answers === 'object') {
+        const [questions] = await pool.query(
+          'SELECT id, correct_answer FROM assessments WHERE skill_id = ?',
+          [skillId]
+        );
+        totalScore = questions.length;
+        score = questions.filter(
+          (q) =>
+            String(body.answers[String(q.id)] || '').toUpperCase() ===
+            String(q.correct_answer).toUpperCase()
+        ).length;
+        percentage = totalScore > 0 ? Number(((score / totalScore) * 100).toFixed(2)) : 0;
+        level = percentage >= 80 ? 'Advanced' : percentage >= 50 ? 'Intermediate' : 'Beginner';
+      }
+
+      const [ins] = await pool.query(
+        `INSERT INTO assessment_results (user_id, skill_id, score, total_score, percentage, level)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [userId, skillId, score, totalScore, percentage, level]
+      );
+
+      return sendJson(res, 201, {
+        success: true,
+        id: ins.insertId,
+        score,
+        totalScore,
+        percentage,
+        level,
+      });
+    }
+
+    // 16. GET /api/assessment-results/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'assessment-results') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [rows] = await pool.query(
+        `SELECT ar.*, s.skill_name, s.category
+         FROM assessment_results ar
+         JOIN skills s ON s.id = ar.skill_id
+         WHERE ar.user_id = ?
+         ORDER BY ar.completed_at DESC`,
+        [userId]
+      );
+      return sendJson(res, 200, rows);
+    }
+
+    // 17. POST /api/progress
+    if (req.method === 'POST' && pathname === '/api/progress') {
+      const { userId = 1, lessonId, completed = false, progressPercentage = 0, lastPosition = 0 } =
+        await readBody(req);
+      if (!requireAuth(req, res, userId)) return;
+      if (!lessonId) return sendJson(res, 400, { error: 'lessonId is required' });
+
+      await pool.query(
+        `INSERT INTO learning_progress (user_id, lesson_id, completed, progress_percentage, last_position)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           completed = VALUES(completed),
+           progress_percentage = VALUES(progress_percentage),
+           last_position = VALUES(last_position)`,
+        [userId, lessonId, Boolean(completed), progressPercentage, lastPosition]
+      );
+      return sendJson(res, 200, { success: true });
+    }
+
+    // 18. GET /api/progress/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'progress') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [rows] = await pool.query(
+        `SELECT lp.*, l.title AS lesson_title, l.course_id
+         FROM learning_progress lp
+         JOIN lessons l ON l.id = lp.lesson_id
+         WHERE lp.user_id = ?
+         ORDER BY lp.updated_at DESC`,
+        [userId]
+      );
+      return sendJson(res, 200, rows);
+    }
+
+    // 19. GET /api/projects/:userId
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'projects') {
+      const userId = parseInt(parts[2] || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const [rows] = await pool.query(
+        'SELECT * FROM projects WHERE user_id = ? ORDER BY id DESC',
+        [userId]
+      );
+      return sendJson(res, 200, rows);
+    }
+
+    // 20. POST /api/projects
+    if (req.method === 'POST' && pathname === '/api/projects') {
+      const { userId = 1, roadmapId, title, description = '', status = 'Not Started' } =
+        await readBody(req);
+      if (!requireAuth(req, res, userId)) return;
+      if (!roadmapId || !title) {
+        return sendJson(res, 400, { error: 'roadmapId and title are required' });
+      }
+      const completedAt = status === 'Completed' ? new Date() : null;
+      const [ins] = await pool.query(
+        'INSERT INTO projects (user_id, roadmap_id, title, description, status, completed_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [userId, roadmapId, title, description, status, completedAt]
+      );
+      return sendJson(res, 201, { success: true, id: ins.insertId });
+    }
+
+    return sendJson(res, 404, { error: 'Endpoint not found' });
+  } catch (err) {
+    console.error(`[API Error] ${req.method} ${pathname}:`, err.message);
+    return sendJson(res, 500, { error: err.message });
+  }
+});
+
+server.listen(PORT, '0.0.0.0', async () => {
+  const lanIp = getLanIp();
+  console.log(`===============================================`);
+  console.log(`Learning Roadmap Backend running on port ${PORT}`);
+  console.log(`Local:  http://localhost:${PORT}/api/health`);
+  console.log(`Mobile: http://${lanIp}:${PORT}/api/health`);
+  console.log(`===============================================`);
+  await testConnection();
+});

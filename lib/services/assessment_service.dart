@@ -5,6 +5,7 @@ import '../models/question.dart';
 import '../repositories/assessment_repository.dart';
 import 'assessment_scoring_service.dart';
 
+import 'api_service.dart';
 import 'course_tracking_service.dart';
 
 class AssessmentService {
@@ -50,6 +51,18 @@ class AssessmentService {
       totalPoints: result.totalPoints,
       percentage: result.percentage.toInt(),
       level: result.level.displayName,
+    );
+
+    // Persist assessment result to MySQL backend
+    ApiService.instance.saveAssessmentResult(
+      assessmentId: assessmentId,
+      title: skillTitle,
+      category: skillCategory,
+      scorePercentage: result.percentage.toInt(),
+      earnedPoints: result.earnedPoints,
+      totalPoints: result.totalPoints,
+      level: result.level.displayName,
+      topicBreakdown: result.topicPerformances.map((t) => t.toMap()).toList(),
     );
 
     return result;
