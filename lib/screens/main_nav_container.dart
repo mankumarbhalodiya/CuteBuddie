@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../models/course_roadmap.dart';
 import '../models/skill_data.dart';
+import '../services/course_tracking_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/app_logo.dart';
+import 'assessment/skill_info_screen.dart';
 import 'explore/explore_screen.dart';
-import 'roadmap/roadmap_detail_screen.dart';
+import 'roadmap/roadmap_screen.dart';
 import 'tabs/settings_screen.dart';
 
 class MainNavContainer extends StatefulWidget {
@@ -28,20 +31,24 @@ class _MainNavContainerState extends State<MainNavContainer> {
     _selectedIndex = widget.initialIndex;
   }
 
-  final List<Widget> _pages = const [
-    _HomeTab(),
-    ExploreScreen(),
-    _RoadmapTab(),
-    SettingsScreen(),
-  ];
+  void _onSelectTab(int index) {
+    setState(() => _selectedIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      _HomeTab(onNavigateToRoadmap: () => _onSelectTab(2)),
+      const ExploreScreen(),
+      const RoadmapScreen(),
+      const SettingsScreen(),
+    ];
+
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       body: IndexedStack(
         index: _selectedIndex,
-        children: _pages,
+        children: pages,
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -93,7 +100,9 @@ class _MainNavContainerState extends State<MainNavContainer> {
 }
 
 class _HomeTab extends StatelessWidget {
-  const _HomeTab();
+  final VoidCallback onNavigateToRoadmap;
+
+  const _HomeTab({required this.onNavigateToRoadmap});
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +154,7 @@ class _HomeTab extends StatelessWidget {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Ready to master your next skill? Pick up where you left off or explore new roadmaps.',
+                    'Track your enrolled languages, roadmaps, and diagnostic quiz marks in real-time.',
                     style: TextStyle(
                       fontSize: 14,
                       color: AppTheme.textSecondary,
@@ -156,30 +165,168 @@ class _HomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Quick Stats Row
-              const Row(
-                children: [
-                  _StatCard(
-                    icon: Icons.whatshot_rounded,
-                    iconColor: Colors.orangeAccent,
-                    value: '3 Days',
-                    label: 'Streak',
-                  ),
-                  SizedBox(width: 12),
-                  _StatCard(
-                    icon: Icons.map_rounded,
-                    iconColor: AppTheme.matchaBrew,
-                    value: '2 Active',
-                    label: 'Roadmaps',
-                  ),
-                  SizedBox(width: 12),
-                  _StatCard(
-                    icon: Icons.verified_rounded,
-                    iconColor: Colors.lightBlueAccent,
-                    value: '12',
-                    label: 'Completed',
-                  ),
-                ],
+              // Dynamic Quick Stats Row
+              ValueListenableBuilder<List<EnrolledCourse>>(
+                valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
+                builder: (context, enrolled, _) {
+                  final totalMilestones = enrolled.fold<int>(
+                    0,
+                    (sum, c) => sum + c.completedPhasesCount,
+                  );
+                  return Row(
+                    children: [
+                      const _StatCard(
+                        icon: Icons.whatshot_rounded,
+                        iconColor: Colors.orangeAccent,
+                        value: '3 Days',
+                        label: 'Streak',
+                      ),
+                      const SizedBox(width: 12),
+                      _StatCard(
+                        icon: Icons.map_rounded,
+                        iconColor: AppTheme.matchaBrew,
+                        value: '${enrolled.length} Active',
+                        label: 'Roadmaps',
+                      ),
+                      const SizedBox(width: 12),
+                      _StatCard(
+                        icon: Icons.verified_rounded,
+                        iconColor: Colors.lightBlueAccent,
+                        value: '$totalMilestones Done',
+                        label: 'Milestones',
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+
+              // Active Course One-Line Summary Card on Home
+              ValueListenableBuilder<List<EnrolledCourse>>(
+                valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
+                builder: (context, enrolled, _) {
+                  final activeCourse = CourseTrackingService.instance.activeCourse;
+                  if (activeCourse == null) return const SizedBox.shrink();
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Active Enrolled Language',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: onNavigateToRoadmap,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                            ),
+                            child: const Text(
+                              'Track All →',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.matchaBrew,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // One-line language name & progress row
+                      Material(
+                        color: AppTheme.white,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          onTap: onNavigateToRoadmap,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppTheme.matchaBrew, width: 1.5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.matchaBrew.withValues(alpha: 0.04),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: AppTheme.matchaBrew,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    activeCourse.languageName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                SizedBox(
+                                  width: 70,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: activeCourse.phases.isEmpty
+                                          ? 0.0
+                                          : activeCourse.completedPhasesCount /
+                                              activeCourse.totalPhases,
+                                      minHeight: 6,
+                                      backgroundColor: AppTheme.inputFill,
+                                      valueColor: const AlwaysStoppedAnimation<Color>(
+                                        AppTheme.matchaBrew,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${activeCourse.progressPercentage}%',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.matchaBrew,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 13,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 28),
 
@@ -243,10 +390,9 @@ class _HomeTab extends StatelessWidget {
                           color: AppTheme.textMuted,
                         ),
                         onTap: () {
-                          ActiveRoadmapManager.setActiveSkill(skill);
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => RoadmapDetailScreen(skill: skill),
+                              builder: (_) => SkillInfoScreen(skill: skill),
                             ),
                           );
                         },
@@ -309,288 +455,6 @@ class _StatCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoadmapTab extends StatefulWidget {
-  const _RoadmapTab();
-
-  @override
-  State<_RoadmapTab> createState() => _RoadmapTabState();
-}
-
-class _RoadmapTabState extends State<_RoadmapTab> {
-  final Set<int> _completedNodes = {0};
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Roadmap'),
-        centerTitle: true,
-      ),
-      body: AmbientBackground(
-        child: SafeArea(
-          child: ValueListenableBuilder<SkillItem?>(
-            valueListenable: ActiveRoadmapManager.activeSkillNotifier,
-            builder: (context, activeSkill, _) {
-              if (activeSkill == null) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.alt_route_rounded, size: 64, color: AppTheme.textMuted),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No Active Roadmap Selected',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Select any skill or language from Explore to generate your progress roadmap.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              final nodes = [
-                'Phase 1: Core Foundations & Setup',
-                'Phase 2: Data Structures & OOP Patterns',
-                'Phase 3: Frameworks & API Architecture',
-                'Phase 4: Database Integration & ORM',
-                'Phase 5: Capstone Project & Deployment',
-              ];
-
-              final progressPercentage = (_completedNodes.length / nodes.length * 100).round();
-
-              return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Active Skill Header Card
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderLight),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.matchaBrew.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.matchaBrew.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.alt_route_rounded, color: AppTheme.matchaBrew),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      activeSkill.title,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppTheme.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      activeSkill.category,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Progress Bar
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Overall Progress',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                              Text(
-                                '$progressPercentage%',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.matchaBrew,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: _completedNodes.length / nodes.length,
-                              minHeight: 8,
-                              backgroundColor: AppTheme.inputFill,
-                              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.matchaBrew),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Roadmap Nodes List
-                    const Text(
-                      'Learning Path',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: nodes.length,
-                      itemBuilder: (context, index) {
-                        final nodeTitle = nodes[index];
-                        final isDone = _completedNodes.contains(index);
-                        final isCurrent = index == 0 || _completedNodes.contains(index - 1);
-                        final isLast = index == nodes.length - 1;
-
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Column(
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      if (isDone) {
-                                        _completedNodes.remove(index);
-                                      } else {
-                                        _completedNodes.add(index);
-                                      }
-                                    });
-                                  },
-                                  child: CircleAvatar(
-                                    radius: 18,
-                                    backgroundColor: isDone
-                                        ? AppTheme.matchaBrew
-                                        : isCurrent
-                                            ? AppTheme.almond
-                                            : AppTheme.inputFill,
-                                    child: isDone
-                                        ? const Icon(Icons.check, color: AppTheme.white, size: 20)
-                                        : Text(
-                                            '${index + 1}',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: isCurrent ? AppTheme.eclipse : AppTheme.textMuted,
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                                if (!isLast)
-                                  Container(
-                                    width: 2,
-                                    height: 44,
-                                    color: isDone ? AppTheme.matchaBrew : AppTheme.borderLight,
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(width: 16),
-
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      if (isDone) {
-                                        _completedNodes.remove(index);
-                                      } else {
-                                        _completedNodes.add(index);
-                                      }
-                                    });
-                                  },
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: isDone
-                                            ? AppTheme.matchaBrew
-                                            : isCurrent
-                                                ? AppTheme.almond
-                                                : AppTheme.borderLight,
-                                        width: isCurrent ? 1.8 : 1,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      nodeTitle,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppTheme.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
         ),
       ),
     );

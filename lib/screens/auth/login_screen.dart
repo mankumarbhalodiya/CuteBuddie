@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/google_logo.dart';
@@ -40,6 +41,21 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
       if (mounted) {
         setState(() => _isLoading = false);
+
+        final email = _emailController.text.trim();
+        final username = _usernameController.text.trim().isNotEmpty
+            ? _usernameController.text.trim()
+            : (email.contains('@') ? email.split('@')[0] : 'Learner');
+        if (email.isNotEmpty) {
+          final cur = SettingsService.instance.userProfile;
+          SettingsService.instance.updateUserProfile(
+            cur.copyWith(
+              email: email,
+              username: username,
+            ),
+          );
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_isSignUp ? 'Account created successfully!' : 'Welcome back!'),
@@ -61,6 +77,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     await Future.delayed(const Duration(milliseconds: 1000));
     if (mounted) {
       setState(() => _isLoading = false);
+
+      final cur = SettingsService.instance.userProfile;
+      SettingsService.instance.updateUserProfile(
+        cur.copyWith(
+          email: 'learner@$provider.com'.toLowerCase(),
+          username: '$provider Learner',
+        ),
+      );
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Signed in with $provider'),

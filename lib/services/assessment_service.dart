@@ -1,0 +1,61 @@
+import 'package:flutter/foundation.dart';
+import '../models/assessment.dart';
+import '../models/assessment_result.dart';
+import '../models/question.dart';
+import '../repositories/assessment_repository.dart';
+import 'assessment_scoring_service.dart';
+
+import 'course_tracking_service.dart';
+
+class AssessmentService {
+  AssessmentService._internal();
+  static final AssessmentService instance = AssessmentService._internal();
+
+  final AssessmentRepository _repository = AssessmentRepository.instance;
+
+  ValueNotifier<List<AssessmentResult>> get historyNotifier => _repository.historyNotifier;
+  List<AssessmentResult> get history => _repository.history;
+
+  Assessment getAssessment(String skillTitle, String skillCategory) {
+    return _repository.getAssessmentForSkill(skillTitle, skillCategory);
+  }
+
+  AssessmentResult? getLatestResultForSkill(String skillTitle) {
+    return _repository.getLatestResultForSkill(skillTitle);
+  }
+
+  AssessmentResult evaluateAndSave({
+    required String assessmentId,
+    required String skillTitle,
+    required String skillCategory,
+    required List<Question> questions,
+    required Map<String, int> userAnswers,
+    UserBasicInfo? basicInfo,
+  }) {
+    final result = AssessmentScoringService.calculateResult(
+      assessmentId: assessmentId,
+      skillTitle: skillTitle,
+      skillCategory: skillCategory,
+      questions: questions,
+      userAnswers: userAnswers,
+      basicInfo: basicInfo,
+    );
+
+    _repository.saveResult(result);
+
+    // Sync quiz result with enrolled course tracking
+    CourseTrackingService.instance.updateQuizResult(
+      skillTitle: skillTitle,
+      earnedPoints: result.earnedPoints,
+      totalPoints: result.totalPoints,
+      percentage: result.percentage.toInt(),
+      level: result.level.displayName,
+    );
+
+    return result;
+  }
+
+  void clearHistory() {
+    _repository.clearHistory();
+  }
+}

@@ -17,6 +17,15 @@ class AppTheme {
   static const Color inputFill = Color(0xFFF4F1EA);
   static const Color facebookBlue = Color(0xFF1877F2);
 
+  // Dark palette tokens
+  static const Color backgroundDark = Color(0xFF131A15);
+  static const Color cardDark = Color(0xFF1A241E);
+  static const Color textPrimaryDark = Color(0xFFF4F1EA);
+  static const Color textSecondaryDark = Color(0xFFD6BD98);
+  static const Color textMutedDark = Color(0xFF8E9E91);
+  static const Color borderDark = Color(0xFF2E3D33);
+  static const Color inputFillDark = Color(0xFF212E26);
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
@@ -83,6 +92,84 @@ class AppTheme {
         ),
         prefixIconColor: textSecondary,
         suffixIconColor: textSecondary,
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
+      splashFactory: InkSparkle.splashFactory,
+    );
+  }
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: backgroundDark,
+      colorScheme: const ColorScheme.dark(
+        primary: matchaBrew,
+        secondary: almond,
+        surface: cardDark,
+        onPrimary: white,
+        onSecondary: textPrimaryDark,
+        onSurface: textPrimaryDark,
+      ),
+      fontFamily: 'Roboto',
+      appBarTheme: const AppBarTheme(
+        backgroundColor: backgroundDark,
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: textPrimaryDark),
+        titleTextStyle: TextStyle(
+          color: textPrimaryDark,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: matchaBrew,
+          foregroundColor: white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: inputFillDark,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: borderDark, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: almond, width: 1.8),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+        ),
+        hintStyle: const TextStyle(
+          color: textMutedDark,
+          fontSize: 14,
+        ),
+        prefixIconColor: textSecondaryDark,
+        suffixIconColor: textSecondaryDark,
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

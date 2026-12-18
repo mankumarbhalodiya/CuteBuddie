@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/skill_data.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
-import '../roadmap/roadmap_detail_screen.dart';
+import '../assessment/skill_info_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -312,10 +312,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   ),
                                   onTap: () {
                                     _onSearchSubmitted(skill.title);
-                                    ActiveRoadmapManager.setActiveSkill(skill);
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
-                                        builder: (_) => RoadmapDetailScreen(skill: skill),
+                                        builder: (_) => SkillInfoScreen(skill: skill),
                                       ),
                                     );
                                   },
@@ -469,10 +468,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                                 onTap: () {
                                   _onSearchSubmitted(skill.title);
-                                  ActiveRoadmapManager.setActiveSkill(skill);
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (_) => RoadmapDetailScreen(skill: skill),
+                                      builder: (_) => SkillInfoScreen(skill: skill),
                                     ),
                                   );
                                 },
@@ -558,10 +556,9 @@ class _SkillChip extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
-          ActiveRoadmapManager.setActiveSkill(skill);
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => RoadmapDetailScreen(skill: skill),
+              builder: (_) => SkillInfoScreen(skill: skill),
             ),
           );
         },
