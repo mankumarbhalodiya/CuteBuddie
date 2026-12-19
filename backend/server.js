@@ -111,7 +111,7 @@ function verifyPassword(password, stored) {
 async function findOrCreateSocialUser({ provider, providerId, email, username, avatarUrl = '' }) {
   const cleanEmail = email.trim().toLowerCase();
   let [rows] = await pool.query(
-    'SELECT * FROM users WHERE (auth_provider = ? AND provider_id = ?) OR email = ? LIMIT 1',
+    'SELECT * FROM users WHERE (auth_provider = ? AND provider_id = ?) OR LOWER(email) = ? LIMIT 1',
     [provider, providerId, cleanEmail]
   );
 
@@ -200,15 +200,33 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'username, email, and password are required' });
       }
       const cleanEmail = email.trim().toLowerCase();
-      const [existing] = await pool.query('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1', [
-        cleanEmail,
-      ]);
-      if (existing.length > 0) {
-        return sendJson(res, 409, {
-          error: 'An account with this email already exists. Please sign in.',
-        });
-      }
+      const [existing] = await pool.query(
+        'SELECT id, username, email, password, bio, avatar_url FROM users WHERE LOWER(email) = ? LIMIT 1',
+        [cleanEmail]
+      );
       const hashed = hashPassword(password);
+      if (existing.length > 0) {
+        if (existing[0].password) {
+          return sendJson(res, 409, {
+            error: 'An account with this email already exists. Please sign in.',
+          });
+        }
+        // Account was created via Google without a password: link password to the same user & data
+        await pool.query(
+          'UPDATE users SET password = ?, username = COALESCE(NULLIF(?, ""), username) WHERE id = ?',
+          [hashed, username.trim(), existing[0].id]
+        );
+        await pool.query('INSERT IGNORE INTO user_settings (user_id) VALUES (?)', [existing[0].id]);
+        const user = {
+          id: existing[0].id,
+          username: existing[0].username || username.trim(),
+          email: existing[0].email,
+          bio: existing[0].bio || '',
+          avatarUrl: existing[0].avatar_url || '',
+        };
+        const token = signToken({ userId: user.id, email: user.email });
+        return sendJson(res, 200, { success: true, token, user });
+      }
       const [result] = await pool.query(
         'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
         [username.trim(), cleanEmail, hashed, bio]
@@ -230,7 +248,15 @@ const server = http.createServer(async (req, res) => {
         'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
         [identifier, identifier]
       );
-      if (rows.length === 0 || !verifyPassword(password, rows[0].password)) {
+      if (rows.length === 0) {
+        return sendJson(res, 401, { error: 'Invalid email or password' });
+      }
+      if (!rows[0].password) {
+        return sendJson(res, 401, {
+          error: 'This account uses Google Sign-In. Please tap Continue with Google.',
+        });
+      }
+      if (!verifyPassword(password, rows[0].password)) {
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
       const user = rows[0];
@@ -312,27 +338,8 @@ const server = http.createServer(async (req, res) => {
     }
 
 function sendAppRedirect(res, targetUrl) {
-  const safeHref = targetUrl.replace(/"/g, '&quot;');
-  const safeJs = JSON.stringify(targetUrl);
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  return res.end(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Returning to CuteBuddie...</title>
-  <meta http-equiv="refresh" content="0;url=${safeHref}" />
-  <style>
-    body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f8faf8; color: #1b2e1b; text-align: center; padding: 24px; }
-    a.btn { display: inline-block; margin-top: 16px; padding: 12px 24px; background: #4f772d; color: #fff; text-decoration: none; border-radius: 999px; font-weight: 600; }
-  </style>
-</head>
-<body>
-  <p>Returning to CuteBuddie...</p>
-  <a class="btn" href="${safeHref}">Open CuteBuddie</a>
-  <script>window.location.replace(${safeJs});</script>
-</body>
-</html>`);
+  res.writeHead(302, { Location: targetUrl });
+  return res.end();
 }
 
     // 3d. GET /api/auth/google/callback (Exchanges Google code and redirects back to app)

@@ -251,7 +251,12 @@ class CourseTrackingService {
     final rows = await ApiService.instance.fetchEnrolledCourses(
       userId ?? ApiService.instance.currentUserId,
     );
-    if (rows == null || rows.isEmpty) return;
+    if (rows == null) return;
+    if (rows.isEmpty) {
+      _enrolledCourses.clear();
+      enrolledCoursesNotifier.value = const [];
+      return;
+    }
 
     final synced = <EnrolledCourse>[];
     for (final row in rows) {

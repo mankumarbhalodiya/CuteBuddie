@@ -88,7 +88,7 @@ class ApiService {
           .timeout(_requestTimeout);
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      if (response.statusCode == 201 && data['success'] == true) {
+      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
         final user = data['user'] as Map<String, dynamic>;
         _currentUserId = (user['id'] as num).toInt();
         _authToken = data['token'] as String?;
