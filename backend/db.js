@@ -29,14 +29,12 @@ const dbConfig = connectionUrl
       ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     };
 
-const pool = connectionUrl
-  ? mysql.createPool(connectionUrl)
-  : mysql.createPool({
-      ...dbConfig,
-      waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0,
-    });
+const pool = mysql.createPool({
+  ...dbConfig,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+});
 
 async function testConnection() {
   try {
