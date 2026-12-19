@@ -15,19 +15,10 @@ class ApiService {
   static String get defaultBaseUrl {
     const envUrl = String.fromEnvironment('API_BASE_URL');
     if (envUrl.isNotEmpty) return envUrl;
-    if (kIsWeb) {
-      return 'http://localhost:5000/api';
-    }
-    try {
-      if (Platform.isAndroid) {
-        // Host machine LAN IP so physical phones on Wi-Fi can connect without USB
-        return 'http://10.141.47.148:5000/api';
-      }
-    } catch (_) {
-      // Platform not supported or web
-    }
-    return 'http://localhost:5000/api';
+    return 'https://cutebuddie.onrender.com/api';
   }
+
+  static const Duration _requestTimeout = Duration(seconds: 45);
 
   String _baseUrl = defaultBaseUrl;
   String get baseUrl => _baseUrl;
@@ -94,7 +85,7 @@ class ApiService {
               'password': password,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(_requestTimeout);
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 201 && data['success'] == true) {
@@ -124,7 +115,7 @@ class ApiService {
               'password': password,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(_requestTimeout);
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && data['success'] == true) {
@@ -154,7 +145,7 @@ class ApiService {
               if (accessToken != null) 'accessToken': accessToken,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(_requestTimeout);
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && data['success'] == true) {
@@ -175,7 +166,7 @@ class ApiService {
     try {
       final response = await _client
           .delete(Uri.parse('$_baseUrl/account/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 5));
+          .timeout(_requestTimeout);
       return response.statusCode == 200;
     } catch (e) {
       debugPrint('[ApiService] deleteAccount failed: $e');
@@ -191,7 +182,7 @@ class ApiService {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl/profile/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -212,7 +203,7 @@ class ApiService {
             headers: _headers,
             body: jsonEncode(profile.toMap()),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200;
     } catch (e) {
@@ -229,7 +220,7 @@ class ApiService {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl/settings/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -265,7 +256,7 @@ class ApiService {
             headers: _headers,
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200;
     } catch (e) {
@@ -282,7 +273,7 @@ class ApiService {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl/roadmaps/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final list = jsonDecode(response.body) as List;
@@ -322,7 +313,7 @@ class ApiService {
               if (stages != null) 'stages': stages,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
@@ -348,7 +339,7 @@ class ApiService {
               'isActive': true,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200;
     } catch (e) {
@@ -374,7 +365,7 @@ class ApiService {
               'completedPhaseIndices': completedPhaseIndices,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200;
     } catch (e) {
@@ -434,7 +425,7 @@ class ApiService {
               'topicBreakdown': topicBreakdown ?? [],
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 15));
 
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {

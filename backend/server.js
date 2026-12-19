@@ -284,6 +284,114 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, ...authResult });
     }
 
+    // 3c. GET /api/auth/google/start (Browser OAuth redirect flow for mobile/web)
+    if (req.method === 'GET' && pathname === '/api/auth/google/start') {
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      if (!clientId) {
+        return sendJson(res, 500, { error: 'GOOGLE_CLIENT_ID is not configured on server' });
+      }
+      const proto = (req.headers['x-forwarded-proto'] || 'https').toString().split(',')[0].trim();
+      const callbackUrl = `${proto}://${req.headers.host}/api/auth/google/callback`;
+      const requestedRedirect = url.searchParams.get('redirect') || 'cutebuddie://auth';
+      const safeRedirect =
+        requestedRedirect.startsWith('cutebuddie://') ||
+          requestedRedirect.startsWith('http://localhost')
+          ? requestedRedirect
+          : 'cutebuddie://auth';
+
+      const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      googleAuthUrl.searchParams.set('client_id', clientId);
+      googleAuthUrl.searchParams.set('redirect_uri', callbackUrl);
+      googleAuthUrl.searchParams.set('response_type', 'code');
+      googleAuthUrl.searchParams.set('scope', 'openid email profile');
+      googleAuthUrl.searchParams.set('prompt', 'select_account');
+      googleAuthUrl.searchParams.set('state', safeRedirect);
+
+      res.writeHead(302, { Location: googleAuthUrl.toString() });
+      return res.end();
+    }
+
+    // 3d. GET /api/auth/google/callback (Exchanges Google code and redirects back to app)
+    if (req.method === 'GET' && pathname === '/api/auth/google/callback') {
+      const stateRedirect = url.searchParams.get('state') || 'cutebuddie://auth';
+      const appRedirect =
+        stateRedirect.startsWith('cutebuddie://') ||
+          stateRedirect.startsWith('http://localhost')
+          ? stateRedirect
+          : 'cutebuddie://auth';
+
+      const oauthError = url.searchParams.get('error');
+      const code = url.searchParams.get('code');
+      if (oauthError || !code) {
+        const target = new URL(appRedirect);
+        target.searchParams.set('error', oauthError || 'cancelled');
+        res.writeHead(302, { Location: target.toString() });
+        return res.end();
+      }
+
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+      if (!clientId || !clientSecret) {
+        const target = new URL(appRedirect);
+        target.searchParams.set('error', 'Server Google OAuth not configured');
+        res.writeHead(302, { Location: target.toString() });
+        return res.end();
+      }
+
+      const proto = (req.headers['x-forwarded-proto'] || 'https').toString().split(',')[0].trim();
+      const callbackUrl = `${proto}://${req.headers.host}/api/auth/google/callback`;
+
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: callbackUrl,
+          grant_type: 'authorization_code',
+        }),
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) {
+        const target = new URL(appRedirect);
+        target.searchParams.set('error', 'Failed to exchange Google code');
+        res.writeHead(302, { Location: target.toString() });
+        return res.end();
+      }
+
+      const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const profile = await userRes.json();
+      if (!userRes.ok || !profile.email || !profile.sub) {
+        const target = new URL(appRedirect);
+        target.searchParams.set('error', 'Failed to read Google profile');
+        res.writeHead(302, { Location: target.toString() });
+        return res.end();
+      }
+
+      const authResult = await findOrCreateSocialUser({
+        provider: 'google',
+        providerId: String(profile.sub),
+        email: profile.email,
+        username: profile.name || profile.email.split('@')[0],
+        avatarUrl: profile.picture || '',
+      });
+
+      const target = new URL(appRedirect);
+      target.searchParams.set('token', authResult.token);
+      target.searchParams.set('userId', String(authResult.user.id));
+      target.searchParams.set('username', authResult.user.username || '');
+      target.searchParams.set('email', authResult.user.email || '');
+      if (authResult.user.avatarUrl) {
+        target.searchParams.set('avatarUrl', authResult.user.avatarUrl);
+      }
+
+      res.writeHead(302, { Location: target.toString() });
+      return res.end();
+    }
+
     // 4. GET /api/profile/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'profile') {
       const userId = parseInt(parts[2] || '1', 10);

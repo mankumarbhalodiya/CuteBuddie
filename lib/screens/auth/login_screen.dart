@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/api_service.dart';
 import '../../services/course_tracking_service.dart';
@@ -142,13 +144,61 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     setState(() => _isLoading = true);
     try {
       if (provider == 'Google') {
+        if (!kIsWeb) {
+          final authUrl =
+              '${ApiService.instance.baseUrl}/auth/google/start?redirect=${Uri.encodeComponent('cutebuddie://auth')}';
+          final callbackResult = await FlutterWebAuth2.authenticate(
+            url: authUrl,
+            callbackUrlScheme: 'cutebuddie',
+          );
+          final uri = Uri.parse(callbackResult);
+          final oauthError = uri.queryParameters['error'];
+          if (oauthError != null) {
+            if (oauthError == 'cancelled' || oauthError == 'access_denied') {
+              if (mounted) setState(() => _isLoading = false);
+              return;
+            }
+            _showAuthError('Google sign-in failed: $oauthError');
+            return;
+          }
+
+          final token = uri.queryParameters['token'];
+          final userId = int.tryParse(uri.queryParameters['userId'] ?? '');
+          final email = uri.queryParameters['email'] ?? '';
+          final username = uri.queryParameters['username'] ?? '';
+          final avatarUrl = uri.queryParameters['avatarUrl'] ?? '';
+
+          if (token == null || token.isEmpty || userId == null) {
+            _showAuthError('Google sign-in did not return a valid session');
+            return;
+          }
+
+          ApiService.instance.setCurrentUserId(userId);
+          ApiService.instance.setAuthToken(token);
+          await _completeAuthSuccess(
+            {
+              'success': true,
+              'token': token,
+              'user': {
+                'id': userId,
+                'username': username,
+                'email': email,
+                'avatarUrl': avatarUrl,
+              },
+            },
+            fallbackEmail: email,
+            fallbackName: username.isNotEmpty ? username : 'Learner',
+            message: 'Signed in with Google',
+          );
+          return;
+        }
+
+        // Web fallback using GoogleSignIn
         final googleSignIn = GoogleSignIn(
-          clientId: kIsWeb
-              ? '891467144805-vth4nkvol73mj1mts9bgv2563ojqu0hu.apps.googleusercontent.com'
-              : null,
+          clientId:
+              '891467144805-vth4nkvol73mj1mts9bgv2563ojqu0hu.apps.googleusercontent.com',
           scopes: ['email', 'profile'],
         );
-        // Clear cached account so Google always prompts the user to choose an email
         try {
           await googleSignIn.signOut();
         } catch (_) {}
@@ -186,6 +236,12 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           _showAuthError((res['error'] as String?) ?? 'Google sign-in failed');
         }
       }
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELED') {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      _showAuthError('$provider sign-in error: ${e.message ?? e.code}');
     } catch (e) {
       _showAuthError('$provider sign-in error: $e');
     }
