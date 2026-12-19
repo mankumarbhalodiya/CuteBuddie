@@ -330,7 +330,7 @@ const server = http.createServer(async (req, res) => {
       googleAuthUrl.searchParams.set('redirect_uri', callbackUrl);
       googleAuthUrl.searchParams.set('response_type', 'code');
       googleAuthUrl.searchParams.set('scope', 'openid email profile');
-      googleAuthUrl.searchParams.set('prompt', 'select_account');
+      googleAuthUrl.searchParams.set('prompt', 'select_account consent');
       googleAuthUrl.searchParams.set('state', safeRedirect);
 
       res.writeHead(302, { Location: googleAuthUrl.toString() });

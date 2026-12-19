@@ -38,7 +38,6 @@ dependencies:
   http: ^1.2.0
   shared_preferences: ^2.3.0
   google_sign_in: ^6.2.1
-  flutter_web_auth_2: ^4.1.0
 
 dev_dependencies:
   flutter_test:

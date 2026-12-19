@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/api_service.dart';
 import '../../services/course_tracking_service.dart';
@@ -19,7 +18,10 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const _oauthChannel = MethodChannel('com.cutebuddie.app/oauth');
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _usernameController = TextEditingController();
@@ -30,9 +32,44 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  bool _awaitingOAuthCallback = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _oauthChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onOAuthCallback' && call.arguments is String) {
+        await _handleOAuthCallbackUrl(call.arguments as String);
+      }
+    });
+    if (!kIsWeb) {
+      _oauthChannel.invokeMethod<String>('getInitialCallbackUrl').then((url) {
+        if (url != null && url.isNotEmpty) {
+          _handleOAuthCallbackUrl(url);
+        }
+      }).catchError((_) {});
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _awaitingOAuthCallback) {
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (mounted && _awaitingOAuthCallback) {
+          setState(() {
+            _awaitingOAuthCallback = false;
+            _isLoading = false;
+          });
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _oauthChannel.setMethodCallHandler(null);
     _emailController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
@@ -140,6 +177,50 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
   }
 
+  Future<void> _handleOAuthCallbackUrl(String callbackResult) async {
+    _awaitingOAuthCallback = false;
+    final uri = Uri.parse(callbackResult);
+    final oauthError = uri.queryParameters['error'];
+    if (oauthError != null) {
+      if (oauthError == 'cancelled' || oauthError == 'access_denied') {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      _showAuthError('Google sign-in failed: $oauthError');
+      return;
+    }
+
+    final token = uri.queryParameters['token'];
+    final userId = int.tryParse(uri.queryParameters['userId'] ?? '');
+    final email = uri.queryParameters['email'] ?? '';
+    final username = uri.queryParameters['username'] ?? '';
+    final avatarUrl = uri.queryParameters['avatarUrl'] ?? '';
+
+    if (token == null || token.isEmpty || userId == null) {
+      _showAuthError('Google sign-in did not return a valid session');
+      return;
+    }
+
+    if (mounted) setState(() => _isLoading = true);
+    ApiService.instance.setCurrentUserId(userId);
+    ApiService.instance.setAuthToken(token);
+    await _completeAuthSuccess(
+      {
+        'success': true,
+        'token': token,
+        'user': {
+          'id': userId,
+          'username': username,
+          'email': email,
+          'avatarUrl': avatarUrl,
+        },
+      },
+      fallbackEmail: email,
+      fallbackName: username.isNotEmpty ? username : 'Learner',
+      message: 'Signed in with Google',
+    );
+  }
+
   void _handleSocialAuth(String provider) async {
     setState(() => _isLoading = true);
     try {
@@ -147,49 +228,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         if (!kIsWeb) {
           final authUrl =
               '${ApiService.instance.baseUrl}/auth/google/start?redirect=${Uri.encodeComponent('cutebuddie://auth')}';
-          final callbackResult = await FlutterWebAuth2.authenticate(
-            url: authUrl,
-            callbackUrlScheme: 'cutebuddie',
-          );
-          final uri = Uri.parse(callbackResult);
-          final oauthError = uri.queryParameters['error'];
-          if (oauthError != null) {
-            if (oauthError == 'cancelled' || oauthError == 'access_denied') {
-              if (mounted) setState(() => _isLoading = false);
-              return;
-            }
-            _showAuthError('Google sign-in failed: $oauthError');
-            return;
-          }
-
-          final token = uri.queryParameters['token'];
-          final userId = int.tryParse(uri.queryParameters['userId'] ?? '');
-          final email = uri.queryParameters['email'] ?? '';
-          final username = uri.queryParameters['username'] ?? '';
-          final avatarUrl = uri.queryParameters['avatarUrl'] ?? '';
-
-          if (token == null || token.isEmpty || userId == null) {
-            _showAuthError('Google sign-in did not return a valid session');
-            return;
-          }
-
-          ApiService.instance.setCurrentUserId(userId);
-          ApiService.instance.setAuthToken(token);
-          await _completeAuthSuccess(
-            {
-              'success': true,
-              'token': token,
-              'user': {
-                'id': userId,
-                'username': username,
-                'email': email,
-                'avatarUrl': avatarUrl,
-              },
-            },
-            fallbackEmail: email,
-            fallbackName: username.isNotEmpty ? username : 'Learner',
-            message: 'Signed in with Google',
-          );
+          _awaitingOAuthCallback = true;
+          await _oauthChannel.invokeMethod('openOAuthUrl', {'url': authUrl});
           return;
         }
 
