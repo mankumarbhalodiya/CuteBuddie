@@ -480,84 +480,116 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _showForgotPasswordDialog() {
-    final resetController = TextEditingController(text: _emailController.text);
+    final resetController = TextEditingController(
+      text: _isSignUp ? _emailController.text : _usernameController.text,
+    );
     final dialogKey = GlobalKey<FormState>();
+    bool isSending = false;
 
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppTheme.white,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.lock_reset_rounded, color: AppTheme.matchaBrew, size: 28),
-              SizedBox(width: 10),
-              Text(
-                'Reset Password',
-                style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppTheme.white,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Row(
+                children: [
+                  Icon(Icons.lock_reset_rounded, color: AppTheme.matchaBrew, size: 28),
+                  SizedBox(width: 10),
+                  Text(
+                    'Reset Password',
+                    style: TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              content: Form(
+                key: dialogKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Enter your registered email address (including Google sign-up emails). We will send a Change Password link valid for 15 minutes.',
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: resetController,
+                      keyboardType: TextInputType.emailAddress,
+                      enabled: !isSending,
+                      decoration: const InputDecoration(
+                        hintText: 'Enter your email address',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                      validator: (value) {
+                        if (value == null || !value.trim().contains('@')) {
+                          return 'Please enter a valid email address';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          content: Form(
-            key: dialogKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Enter your username or registered email address and we will send you instructions to reset your password.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
+              actions: [
+                TextButton(
+                  onPressed: isSending ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: resetController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: 'Enter your email or username',
-                    prefixIcon: Icon(Icons.email_outlined),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.matchaBrew,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please enter email or username';
-                    }
-                    return null;
-                  },
+                  onPressed: isSending
+                      ? null
+                      : () async {
+                          if (!(dialogKey.currentState?.validate() ?? false)) return;
+                          setDialogState(() => isSending = true);
+                          final res = await ApiService.instance.forgotPassword(
+                            resetController.text.trim(),
+                          );
+                          if (!dialogContext.mounted || !mounted) return;
+                          Navigator.of(dialogContext).pop();
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                res['success'] == true
+                                    ? (res['message'] as String?) ??
+                                        'Reset link sent! Valid for 15 minutes.'
+                                    : (res['error'] as String?) ?? 'Could not send reset email',
+                              ),
+                              backgroundColor: res['success'] == true
+                                  ? AppTheme.matchaBrew
+                                  : Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          );
+                        },
+                  child: isSending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppTheme.white,
+                          ),
+                        )
+                      : const Text('Send Reset Link', style: TextStyle(color: AppTheme.white)),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.matchaBrew,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
-              onPressed: () {
-                if (dialogKey.currentState?.validate() ?? false) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Password reset instructions sent to ${resetController.text}'),
-                      backgroundColor: AppTheme.matchaBrew,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Send Reset Link', style: TextStyle(color: AppTheme.white)),
-            ),
-          ],
+            );
+          },
         );
       },
     );
@@ -731,8 +763,8 @@ class _LoginScreenState extends State<LoginScreen>
                               if (value == null || value.isEmpty) {
                                 return 'Please enter your password';
                               }
-                              if (_isSignUp && value.length < 6) {
-                                return 'Password must be at least 6 characters';
+                              if (_isSignUp && value.length < 8) {
+                                return 'Password must be at least 8 characters';
                               }
                               return null;
                             },

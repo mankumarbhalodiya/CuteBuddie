@@ -161,6 +161,30 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> forgotPassword(String email) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/forgot-password'),
+            headers: _headers,
+            body: jsonEncode({'email': email.trim()}),
+          )
+          .timeout(_requestTimeout);
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Password reset link sent to your email.',
+        };
+      }
+      return {'success': false, 'error': data['error'] ?? 'Failed to send reset link'};
+    } catch (e) {
+      debugPrint('[ApiService] forgotPassword failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
   Future<bool> deleteAccount([int? userId]) async {
     final uid = userId ?? _currentUserId;
     try {

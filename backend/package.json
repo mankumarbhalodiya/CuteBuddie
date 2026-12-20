@@ -9,7 +9,8 @@
     "init-db": "node db.js --init"
   },
   "dependencies": {
-    "mysql2": "^3.12.0"
+    "mysql2": "^3.12.0",
+    "nodemailer": "^10.6.8"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -1,6 +1,7 @@
 const http = require('node:http');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const nodemailer = require('nodemailer');
 const { pool, testConnection } = require('./db');
 
 const PORT = parseInt(process.env.PORT || '5000', 10);
@@ -59,6 +60,189 @@ function verifyToken(req) {
   } catch {
     return null;
   }
+}
+
+async function ensurePasswordResetsTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      token_hash VARCHAR(64) NOT NULL UNIQUE,
+      expires_at DATETIME NOT NULL,
+      used_at DATETIME NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+}
+
+function sha256Hex(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+
+async function sendPasswordResetEmail({ to, username, resetUrl }) {
+  const subject = 'Reset your CuteBuddie password (valid for 15 minutes)';
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #1b2e1b;">
+      <h2 style="color: #4f772d; margin-bottom: 12px;">CuteBuddie Password Reset</h2>
+      <p>Hi ${username || 'Learner'},</p>
+      <p>We received a request to set or change your CuteBuddie password. Click the button below to change your password:</p>
+      <p style="margin: 24px 0;">
+        <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #4f772d; color: #ffffff; text-decoration: none; border-radius: 999px; font-weight: 600;">
+          Change Password
+        </a>
+      </p>
+      <p style="font-size: 13px; color: #555;"><strong>Important:</strong> This link is valid for <strong>15 minutes</strong> and can only be used once.</p>
+      <p style="font-size: 12px; color: #777; word-break: break-all;">If the button doesn't work, copy and paste this link:<br/>${resetUrl}</p>
+    </div>
+  `;
+
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.SMTP_FROM || 'CuteBuddie <onboarding@resend.dev>',
+        to: [to],
+        subject,
+        html,
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Email provider error: ${errText}`);
+    }
+    return;
+  }
+
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
+  if (!smtpUser || !smtpPass) {
+    const err = new Error(
+      'Email service is not configured on server. Add SMTP_USER & SMTP_PASS (Gmail App Password) in Render Environment.'
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const transporter = nodemailer.createTransport(
+    process.env.SMTP_HOST
+      ? {
+          host: process.env.SMTP_HOST,
+          port: parseInt(process.env.SMTP_PORT || '587', 10),
+          secure: process.env.SMTP_PORT === '465',
+          auth: { user: smtpUser, pass: smtpPass },
+        }
+      : {
+          service: 'gmail',
+          auth: { user: smtpUser, pass: smtpPass },
+        }
+  );
+
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM || `CuteBuddie <${smtpUser}>`,
+    to,
+    subject,
+    html,
+  });
+}
+
+function sendHtml(res, status, html) {
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' });
+  return res.end(html);
+}
+
+function renderResetPage({ title, heading, message, token = '', isSuccess = false, showForm = false }) {
+  const safeToken = token.replace(/[^a-f0-9]/gi, '');
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f5f7f2; color: #1b2e1b; margin: 0; padding: 24px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: #ffffff; border-radius: 20px; padding: 28px 24px; max-width: 400px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+    h1 { font-size: 22px; margin: 0 0 8px; color: #1b2e1b; }
+    p { font-size: 14px; color: #556055; line-height: 1.5; margin: 0 0 18px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #d5ddd2; border-radius: 12px; font-size: 15px; margin-bottom: 14px; }
+    button { width: 100%; padding: 13px; border: none; border-radius: 12px; background: #4f772d; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    .msg { font-size: 13px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; display: none; }
+    .msg.err { display: block; background: #fdecea; color: #b42318; }
+    .msg.ok { display: block; background: #edf7ed; color: #2e6b27; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: ${isSuccess ? '#edf7ed' : '#f3f4f6'}; color: ${isSuccess ? '#2e6b27' : '#374151'}; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">CuteBuddie</div>
+    <h1>${heading}</h1>
+    <p>${message}</p>
+    ${
+      showForm
+        ? `<form id="resetForm">
+            <label for="pw">New Password</label>
+            <input id="pw" type="password" minlength="8" placeholder="At least 8 characters" required />
+            <label for="pw2">Confirm Password</label>
+            <input id="pw2" type="password" minlength="8" placeholder="Re-enter password" required />
+            <button id="submitBtn" type="submit">Change Password</button>
+            <div id="status" class="msg"></div>
+          </form>
+          <script>
+            document.getElementById('resetForm').addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const pw = document.getElementById('pw').value;
+              const pw2 = document.getElementById('pw2').value;
+              const status = document.getElementById('status');
+              const btn = document.getElementById('submitBtn');
+              status.className = 'msg';
+              status.textContent = '';
+              if (pw.length < 8) {
+                status.className = 'msg err';
+                status.textContent = 'Password must be at least 8 characters.';
+                return;
+              }
+              if (pw !== pw2) {
+                status.className = 'msg err';
+                status.textContent = 'Passwords do not match.';
+                return;
+              }
+              btn.disabled = true;
+              btn.textContent = 'Updating...';
+              try {
+                const res = await fetch('/api/reset-password', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ token: '${safeToken}', newPassword: pw })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                  document.getElementById('resetForm').innerHTML =
+                    '<div class="msg ok" style="display:block;">' + data.message + '</div>';
+                } else {
+                  status.className = 'msg err';
+                  status.textContent = data.error || 'Could not update password.';
+                  btn.disabled = false;
+                  btn.textContent = 'Change Password';
+                }
+              } catch (err) {
+                status.className = 'msg err';
+                status.textContent = 'Network error. Please try again.';
+                btn.disabled = false;
+                btn.textContent = 'Change Password';
+              }
+            });
+          </script>`
+        : ''
+    }
+  </div>
+</body>
+</html>`;
 }
 
 function requireAuth(req, res, targetUserId) {
@@ -425,6 +609,139 @@ function sendAppRedirect(res, targetUrl) {
         target.searchParams.set('error', 'Google login server error');
         return sendAppRedirect(res, target.toString());
       }
+    }
+
+    // 3e. POST /api/forgot-password (Sends 15-minute reset link to user email)
+    if (req.method === 'POST' && pathname === '/api/forgot-password') {
+      const { email } = await readBody(req);
+      if (!email || !String(email).trim()) {
+        return sendJson(res, 400, { error: 'Email is required' });
+      }
+      await ensurePasswordResetsTable();
+      const cleanEmail = String(email).trim().toLowerCase();
+      const [users] = await pool.query(
+        'SELECT id, username, email FROM users WHERE LOWER(email) = ? LIMIT 1',
+        [cleanEmail]
+      );
+      if (users.length === 0) {
+        return sendJson(res, 404, { error: 'No account found with this email address' });
+      }
+
+      const user = users[0];
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = sha256Hex(rawToken);
+
+      // Invalidate any previous unused reset links for this user, then create a 15-minute link
+      await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [
+        user.id,
+      ]);
+      await pool.query(
+        'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
+        [user.id, tokenHash]
+      );
+
+      const proto = (req.headers['x-forwarded-proto'] || 'https').toString().split(',')[0].trim();
+      const resetUrl = `${proto}://${req.headers.host}/reset-password?token=${rawToken}`;
+
+      try {
+        await sendPasswordResetEmail({
+          to: user.email,
+          username: user.username,
+          resetUrl,
+        });
+      } catch (mailErr) {
+        return sendJson(res, mailErr.statusCode || 500, { error: mailErr.message });
+      }
+
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Password reset link sent to your email. It is valid for 15 minutes.',
+      });
+    }
+
+    // 3f. GET /reset-password?token=... (Web page for 15-minute password change link)
+    if (req.method === 'GET' && pathname === '/reset-password') {
+      const token = url.searchParams.get('token') || '';
+      if (!token) {
+        return sendHtml(
+          res,
+          400,
+          renderResetPage({
+            title: 'Invalid Link - CuteBuddie',
+            heading: 'Invalid Reset Link',
+            message: 'The password reset link is missing a token. Please request a new reset email in the CuteBuddie app.',
+          })
+        );
+      }
+
+      await ensurePasswordResetsTable();
+      const tokenHash = sha256Hex(token);
+      const [rows] = await pool.query(
+        `SELECT pr.id, pr.expires_at, pr.used_at, u.email
+         FROM password_resets pr
+         JOIN users u ON u.id = pr.user_id
+         WHERE pr.token_hash = ? LIMIT 1`,
+        [tokenHash]
+      );
+
+      if (rows.length === 0 || rows[0].used_at !== null || new Date(rows[0].expires_at) <= new Date()) {
+        return sendHtml(
+          res,
+          410,
+          renderResetPage({
+            title: 'Link Expired - CuteBuddie',
+            heading: 'Reset Link Expired',
+            message:
+              'This password reset link has expired (links are valid for 15 minutes) or has already been used. Please request a new reset link in the CuteBuddie app.',
+          })
+        );
+      }
+
+      return sendHtml(
+        res,
+        200,
+        renderResetPage({
+          title: 'Change Password - CuteBuddie',
+          heading: 'Change Password',
+          message: `Enter a new password for <strong>${rows[0].email}</strong>. This link expires 15 minutes after it was sent.`,
+          token,
+          showForm: true,
+        })
+      );
+    }
+
+    // 3g. POST /api/reset-password (Applies new password if token is valid & < 15 minutes old)
+    if (req.method === 'POST' && pathname === '/api/reset-password') {
+      const { token, newPassword } = await readBody(req);
+      if (!token || !newPassword || String(newPassword).length < 8) {
+        return sendJson(res, 400, {
+          error: 'Valid token and a new password (at least 8 characters) are required',
+        });
+      }
+
+      await ensurePasswordResetsTable();
+      const tokenHash = sha256Hex(token);
+      const [rows] = await pool.query(
+        `SELECT id, user_id, expires_at, used_at
+         FROM password_resets
+         WHERE token_hash = ? LIMIT 1`,
+        [tokenHash]
+      );
+
+      if (rows.length === 0 || rows[0].used_at !== null || new Date(rows[0].expires_at) <= new Date()) {
+        return sendJson(res, 410, {
+          error: 'This reset link has expired (valid for 15 minutes) or was already used.',
+        });
+      }
+
+      const hashed = hashPassword(String(newPassword));
+      await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, rows[0].user_id]);
+      await pool.query('UPDATE password_resets SET used_at = NOW() WHERE id = ?', [rows[0].id]);
+
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Password updated! You can now sign in to CuteBuddie with your email and new password.',
+      });
     }
 
     // 4. GET /api/profile/:userId
@@ -884,4 +1201,9 @@ server.listen(PORT, '0.0.0.0', async () => {
   console.log(`Mobile: http://${lanIp}:${PORT}/api/health`);
   console.log(`===============================================`);
   await testConnection();
+  try {
+    await ensurePasswordResetsTable();
+  } catch (err) {
+    console.error('[DB] Failed to ensure password_resets table:', err.message);
+  }
 });

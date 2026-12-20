@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS courses;
 DROP TABLE IF EXISTS user_settings;
 DROP TABLE IF EXISTS user_skills;
 DROP TABLE IF EXISTS skills;
+DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS enrolled_courses;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -29,6 +30,17 @@ CREATE TABLE users (
   bio TEXT,
   avatar_url TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 1b. password_resets (15-minute expiring reset links)
+CREATE TABLE password_resets (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT NOT NULL,
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 -- 2. skills
