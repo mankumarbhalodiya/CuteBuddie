@@ -82,6 +82,15 @@ async function ensureAssessmentsColumns() {
   if (!names.has('explanation')) {
     await pool.query('ALTER TABLE assessments ADD COLUMN explanation TEXT NULL');
   }
+
+  // Remove any duplicate (skill_id, question) rows automatically on startup
+  await pool.query(`
+    DELETE a1 FROM assessments a1
+    INNER JOIN assessments a2
+      ON a1.skill_id = a2.skill_id
+     AND a1.question = a2.question
+     AND a1.id > a2.id
+  `);
 }
 
 async function ensurePasswordResetsTable() {
@@ -1181,15 +1190,22 @@ function sendAppRedirect(res, targetUrl) {
         [skills[0].id]
       );
       const letterToIndex = { A: 0, B: 1, C: 2, D: 3 };
-      const formatted = rows.map((r) => ({
-        id: String(r.id),
-        question: r.question,
-        options: [r.option_a, r.option_b, r.option_c, r.option_d],
-        correctOptionIndex: letterToIndex[String(r.correct_answer || 'A').toUpperCase()] ?? 0,
-        difficulty: String(r.difficulty || 'Easy').toLowerCase(),
-        topic: r.topic || skills[0].skill_name,
-        explanation: r.explanation || '',
-      }));
+      const seenQuestions = new Set();
+      const formatted = [];
+      for (const r of rows) {
+        const key = String(r.question || '').trim().toLowerCase();
+        if (!key || seenQuestions.has(key)) continue;
+        seenQuestions.add(key);
+        formatted.push({
+          id: String(r.id),
+          question: r.question,
+          options: [r.option_a, r.option_b, r.option_c, r.option_d],
+          correctOptionIndex: letterToIndex[String(r.correct_answer || 'A').toUpperCase()] ?? 0,
+          difficulty: String(r.difficulty || 'Easy').toLowerCase(),
+          topic: r.topic || skills[0].skill_name,
+          explanation: r.explanation || '',
+        });
+      }
       return sendJson(res, 200, formatted);
     }
 

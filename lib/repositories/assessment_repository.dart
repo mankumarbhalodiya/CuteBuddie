@@ -1479,6 +1479,16 @@ class AssessmentRepository {
       'When starting {skill}, what does "{sub}" help you do first?',
       'Which habit shows a solid grasp of "{sub}" in {skill}?',
       'In {cat}, how does "{sub}" support learning {skill}?',
+      'What is the main purpose of practicing "{sub}" early in {skill}?',
+      'Which beginner mistake is avoided by learning "{sub}" in {skill}?',
+      'How does "{sub}" connect to everyday tasks in {skill}?',
+      'When reviewing "{sub}" in {skill}, what should you check first?',
+      'Which outcome shows you understand the basics of "{sub}" in {skill}?',
+      'Why do {skill} roadmaps introduce "{sub}" before advanced topics?',
+      'What makes "{sub}" an essential building block in {skill}?',
+      'When applying "{sub}" in a simple {skill} exercise, what matters most?',
+      'Which description best fits "{sub}" as a core {skill} foundation?',
+      'How can a beginner steadily improve at "{sub}" in {skill}?',
     ];
 
     const mediumTemplates = [
@@ -1486,6 +1496,14 @@ class AssessmentRepository {
       'How do you avoid common mistakes while applying "{sub}" in {skill}?',
       'In a real {skill} scenario involving "{sub}", what should you prioritize?',
       'Which approach makes "{sub}" easier to reason about in {skill}?',
+      'When debugging or reviewing "{sub}" in {skill}, what helps most?',
+      'How should you structure "{sub}" when {skill} tasks grow in size?',
+      'Which sign indicates strong intermediate skill with "{sub}" in {skill}?',
+      'When combining "{sub}" with other {skill} concepts, what is best?',
+      'In {cat}, what improves accuracy when working with "{sub}" in {skill}?',
+      'Which workflow keeps "{sub}" reliable during medium {skill} challenges?',
+      'What should you verify before finalizing a {skill} solution using "{sub}"?',
+      'How do you choose the right technique for "{sub}" in {skill}?',
     ];
 
     const hardTemplates = [
@@ -1493,6 +1511,10 @@ class AssessmentRepository {
       'Under complex constraints in {skill}, how should you handle "{sub}"?',
       'Which strategy best prevents subtle errors when using "{sub}" in {skill}?',
       'What distinguishes expert-level "{sub}" in {skill} ({cat})?',
+      'When optimizing "{sub}" in high-stakes {skill} work, what comes first?',
+      'How do experienced practitioners trade off complexity in "{sub}" for {skill}?',
+      'Which principle guides architecture and edge-case handling for "{sub}" in {skill}?',
+      'When standard patterns fail for "{sub}" in {skill}, what is the best next step?',
     ];
 
     for (int i = 1; i <= easyCount; i++) {
