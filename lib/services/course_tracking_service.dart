@@ -148,15 +148,50 @@ class CourseTrackingService {
   }
 
   void unenroll(String skillTitle) {
+    final removed = _enrolledCourses.where(
+      (c) =>
+          c.title.toLowerCase() == skillTitle.toLowerCase() ||
+          c.languageName.toLowerCase() == skillTitle.toLowerCase(),
+    ).toList();
+
     _enrolledCourses.removeWhere(
-      (c) => c.title.toLowerCase() == skillTitle.toLowerCase() ||
-             c.languageName.toLowerCase() == skillTitle.toLowerCase(),
+      (c) =>
+          c.title.toLowerCase() == skillTitle.toLowerCase() ||
+          c.languageName.toLowerCase() == skillTitle.toLowerCase(),
     );
+
     if (_enrolledCourses.isNotEmpty && !_enrolledCourses.any((c) => c.isActive)) {
       _enrolledCourses[0] = _enrolledCourses[0].copyWith(isActive: true);
       _syncActiveSkill(_enrolledCourses[0]);
+      ApiService.instance.setActiveCourse(
+        courseId: _enrolledCourses[0].id,
+        title: _enrolledCourses[0].title,
+      );
+    } else if (_enrolledCourses.isEmpty) {
+      final currentProfile = SettingsRepository.instance.userProfile;
+      SettingsRepository.instance.updateUserProfile(
+        currentProfile.copyWith(activeRoadmap: ''),
+      );
     }
+
+    final currentProfile = SettingsRepository.instance.userProfile;
+    final remainingSkills = currentProfile.selectedSkills
+        .where((s) => s.toLowerCase() != skillTitle.toLowerCase())
+        .toList();
+    if (remainingSkills.length != currentProfile.selectedSkills.length) {
+      SettingsRepository.instance.updateUserProfile(
+        currentProfile.copyWith(selectedSkills: remainingSkills),
+      );
+    }
+
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+
+    for (final course in removed) {
+      ApiService.instance.unenrollCourse(
+        courseId: course.id,
+        title: course.title,
+      );
+    }
   }
 
   void togglePhaseCompletion(String skillTitle, int phaseIndex) {

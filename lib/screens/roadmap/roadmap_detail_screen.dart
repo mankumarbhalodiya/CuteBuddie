@@ -37,6 +37,7 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
     final assessment = AssessmentService.instance.getAssessment(
       course.title,
       course.category,
+      questionCount: 15,
     );
     Navigator.of(context).push(
       MaterialPageRoute(

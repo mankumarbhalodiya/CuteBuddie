@@ -4,10 +4,8 @@ import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
-import '../roadmap/language_resources_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
-import 'assessment_result_screen.dart';
-import 'basic_info_screen.dart';
+import 'quiz_screen.dart';
 
 class SkillInfoScreen extends StatelessWidget {
   final SkillItem skill;
@@ -17,181 +15,297 @@ class SkillInfoScreen extends StatelessWidget {
     required this.skill,
   });
 
+  void _showOverviewSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryText = theme.colorScheme.onSurface;
+    final secondaryText = isDark ? Colors.white70 : AppTheme.textSecondary;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(skill.emoji, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    skill.title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: primaryText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              skill.description,
+              style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            _InfoRow(
+              icon: Icons.quiz_outlined,
+              label: 'Question Bank',
+              value: '35 MCQs (15 sampled per quiz)',
+              primaryText: primaryText,
+              secondaryText: secondaryText,
+            ),
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.trending_up_rounded,
+              label: 'Outlook',
+              value: skill.careerOutlook,
+              primaryText: primaryText,
+              secondaryText: secondaryText,
+            ),
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.payments_outlined,
+              label: 'Avg Range',
+              value: skill.averageSalary,
+              primaryText: primaryText,
+              secondaryText: secondaryText,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startQuiz(BuildContext context) async {
+    final assessment = await AssessmentService.instance.getAssessmentAsync(
+      skill.title,
+      skill.category,
+      questionCount: 15,
+    );
+    if (!context.mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => QuizScreen(assessment: assessment),
+      ),
+    );
+  }
+
+  void _skipQuiz(BuildContext context) {
+    CourseTrackingService.instance.enroll(skill.title);
+    CourseTrackingService.instance.setActiveCourse(skill.title);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoadmapDetailScreen(
+          skill: skill,
+          experienceLevel: 'Beginner',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final primaryText = theme.colorScheme.onSurface;
+    final secondaryText = isDark ? Colors.white70 : AppTheme.textSecondary;
+    final borderCol = isDark ? Colors.white12 : AppTheme.borderLight;
+    final pillBg = isDark ? Colors.white10 : AppTheme.inputFill;
+
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        title: const Text('Skill Overview'),
-        centerTitle: true,
-      ),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: AmbientBackground(
         child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Skill Title Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppTheme.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTheme.borderLight),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.matchaBrew.withValues(alpha: 0.05),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
+          child: Column(
+            children: [
+              // Top bar: Back + Info icon
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.arrow_back_rounded, color: primaryText),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.info_outline_rounded, color: primaryText),
+                      onPressed: () => _showOverviewSheet(context),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Main Scrollable Content
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.matchaBrew.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          skill.category.toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.matchaBrew,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                      // Domain tag
                       Text(
-                        skill.title,
+                        skill.category.toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: AppTheme.matchaBrew,
                         ),
                       ),
                       const SizedBox(height: 8),
+
+                      // Emoji + Subject Title
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            skill.emoji,
+                            style: const TextStyle(fontSize: 28),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              skill.title,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: primaryText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Subtitle
                       Text(
-                        skill.description,
-                        style: const TextStyle(
+                        'Find your ${skill.title} starting point and get a roadmap built around it.',
+                        style: TextStyle(
                           fontSize: 14,
-                          color: AppTheme.textSecondary,
-                          height: 1.5,
+                          color: secondaryText,
+                          height: 1.4,
                         ),
                       ),
                       const SizedBox(height: 16),
 
-                      // Metrics Row
-                      Row(
+                      // Pills: [ 15 questions ] [ ~15 min ] [ Beginner → Advanced ]
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Expanded(
-                            child: _MetricBadge(
-                              icon: Icons.trending_up_rounded,
-                              label: 'Outlook',
-                              value: skill.careerOutlook,
-                              color: AppTheme.matchaBrew,
-                            ),
+                          _MetaPill(
+                            label: '15 questions',
+                            bg: pillBg,
+                            border: borderCol,
+                            textColor: primaryText,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _MetricBadge(
-                              icon: Icons.payments_outlined,
-                              label: 'Avg Salary',
-                              value: skill.averageSalary,
-                              color: AppTheme.almond,
-                            ),
+                          _MetaPill(
+                            label: '~15 min',
+                            bg: pillBg,
+                            border: borderCol,
+                            textColor: primaryText,
+                          ),
+                          _MetaPill(
+                            label: 'Beginner → Advanced',
+                            bg: pillBg,
+                            border: borderCol,
+                            textColor: primaryText,
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
+                      const SizedBox(height: 22),
 
-                // Key Competencies
-                const Text(
-                  'Key Competencies & Core Skills',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: skill.keyCompetencies.map((comp) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.borderLight),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.check_circle_outline_rounded,
-                            size: 16,
-                            color: AppTheme.matchaBrew,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            comp,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 24),
-
-                // Why Take Assessment Card
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppTheme.almond.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.almond.withValues(alpha: 0.4)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.psychology_rounded, color: AppTheme.matchaBrew, size: 28),
-                      SizedBox(width: 14),
-                      Expanded(
+                      // WHAT'S INSIDE
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: borderCol),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Personalized Skill Assessment',
+                              "WHAT'S INSIDE",
                               style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                                color: secondaryText,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 14),
+                            _InsideRow(
+                              level: 'Basics',
+                              topics: skill.basicsTopics,
+                              dotColor: AppTheme.matchaBrew,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                            ),
+                            const SizedBox(height: 12),
+                            _InsideRow(
+                              level: 'Core skills',
+                              topics: skill.coreTopics,
+                              dotColor: Colors.amber,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                            ),
+                            const SizedBox(height: 12),
+                            _InsideRow(
+                              level: 'Advanced',
+                              topics: skill.advancedTopics,
+                              dotColor: Colors.deepOrangeAccent,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // WHAT YOU'LL GET
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: borderCol),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              'Take a 20-question skill test to discover your level and receive a tailored roadmap with pinpointed next steps.',
+                              "WHAT YOU'LL GET",
                               style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.textSecondary,
-                                height: 1.4,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                                color: secondaryText,
                               ),
+                            ),
+                            const SizedBox(height: 12),
+                            _CheckLine(
+                              text: 'No pass or fail',
+                              textColor: primaryText,
+                            ),
+                            const SizedBox(height: 8),
+                            _CheckLine(
+                              text: 'A personal roadmap at the end',
+                              textColor: primaryText,
                             ),
                           ],
                         ),
@@ -199,227 +313,59 @@ class SkillInfoScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 28),
+              ),
 
-                // Quiz Status Check (One-time completion per language/session)
-                ValueListenableBuilder(
-                  valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
-                  builder: (context, _, child) {
-                    final hasFinished = CourseTrackingService.instance.hasCompletedQuiz(skill.title);
-                    final enrolled = CourseTrackingService.instance.getEnrolledCourse(skill.title);
-                    final latestResult = AssessmentService.instance.getLatestResultForSkill(skill.title);
-
-                    if (hasFinished) {
-                      final score = enrolled?.quizScore ?? latestResult?.percentage.toInt() ?? 0;
-                      final level = enrolled?.quizLevel ?? latestResult?.level.displayName ?? 'Assessed';
-
-                      return Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.teal.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
-                            ),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.check_circle_rounded, color: Colors.teal, size: 22),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Diagnostic Assessment Finished ✓',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: Colors.teal.shade900,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'You achieved $score% ($level). Personalized roadmap & curated learning resources are unlocked for this language.',
-                                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          if (latestResult != null) ...[
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => AssessmentResultScreen(result: latestResult),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.analytics_outlined, size: 18),
-                                label: const Text('View Assessment Result'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.matchaBrew,
-                                  foregroundColor: AppTheme.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                final cleanLang = enrolled?.languageName ??
-                                    skill.title.replaceAll('Developer', '').replaceAll('Engineer', '').trim();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => LanguageResourcesScreen(initialLanguage: cleanLang),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.menu_book_rounded, size: 18),
-                              label: Text('${skill.title} Resources'),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: AppTheme.matchaBrew),
-                                foregroundColor: AppTheme.matchaBrew,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'To retake this assessment, reset this language under Settings → Reset Languages.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                          ),
-                        ],
-                      );
-                    }
-
-                    // Not finished yet: allow starting quiz
-                    return SizedBox(
+              // Bottom CTA Bar
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  border: Border(top: BorderSide(color: borderCol)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
                       width: double.infinity,
+                      height: 50,
                       child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BasicInfoScreen(skill: skill),
-                            ),
-                          );
-                        },
+                        onPressed: () => _startQuiz(context),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.matchaBrew,
                           foregroundColor: AppTheme.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Start Skill Assessment',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            SizedBox(width: 8),
-                            Icon(Icons.arrow_forward_rounded, size: 20),
-                          ],
+                        child: const Text(
+                          'Start the quiz →',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Secondary CTA: Enroll in Roadmap button & Skip Assessment
-                ValueListenableBuilder(
-                  valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
-                  builder: (context, _, child) {
-                    final isEnrolled = CourseTrackingService.instance.isEnrolled(skill.title);
-
-                    return Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              if (!isEnrolled) {
-                                CourseTrackingService.instance.enroll(skill.title);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Enrolled in ${skill.title}!'),
-                                    backgroundColor: AppTheme.matchaBrew,
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
-                              } else {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => RoadmapDetailScreen(skill: skill),
-                                  ),
-                                );
-                              }
-                            },
-                            icon: Icon(
-                              isEnrolled ? Icons.check_circle_outline : Icons.bookmark_add_outlined,
-                              size: 18,
-                              color: AppTheme.matchaBrew,
-                            ),
-                            label: Text(
-                              isEnrolled ? 'Enrolled ✓ (View)' : 'Enroll',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.matchaBrew,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppTheme.matchaBrew),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => _skipQuiz(context),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: Text(
+                        'New to ${skill.title}? Skip the quiz →',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.matchaBrew,
                         ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: TextButton(
-                            onPressed: () {
-                              ActiveRoadmapManager.setActiveSkill(skill);
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => RoadmapDetailScreen(skill: skill),
-                                ),
-                              );
-                            },
-                            child: const Text(
-                              'Skip Assessment & View Default Roadmap',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -427,57 +373,166 @@ class SkillInfoScreen extends StatelessWidget {
   }
 }
 
-class _MetricBadge extends StatelessWidget {
-  final IconData icon;
+class _MetaPill extends StatelessWidget {
   final String label;
-  final String value;
-  final Color color;
+  final Color bg;
+  final Color border;
+  final Color textColor;
 
-  const _MetricBadge({
-    required this.icon,
+  const _MetaPill({
     required this.label,
-    required this.value,
-    required this.color,
+    required this.bg,
+    required this.border,
+    required this.textColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.inputFill,
-        borderRadius: BorderRadius.circular(12),
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _InsideRow extends StatelessWidget {
+  final String level;
+  final String topics;
+  final Color dotColor;
+  final Color primaryText;
+  final Color secondaryText;
+
+  const _InsideRow({
+    required this.level,
+    required this.topics,
+    required this.dotColor,
+    required this.primaryText,
+    required this.secondaryText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 4),
               Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.textMuted,
-                  fontWeight: FontWeight.w600,
+                level,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: primaryText,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                topics,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: secondaryText,
+                  height: 1.3,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(
+        ),
+      ],
+    );
+  }
+}
+
+class _CheckLine extends StatelessWidget {
+  final String text;
+  final Color textColor;
+
+  const _CheckLine({required this.text, required this.textColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Icon(
+          Icons.check_circle_rounded,
+          size: 18,
+          color: AppTheme.matchaBrew,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w500,
+              color: textColor,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color primaryText;
+  final Color secondaryText;
+
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.primaryText,
+    required this.secondaryText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 17, color: AppTheme.matchaBrew),
+        const SizedBox(width: 8),
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: primaryText,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(fontSize: 13, color: secondaryText),
+          ),
+        ),
+      ],
     );
   }
 }

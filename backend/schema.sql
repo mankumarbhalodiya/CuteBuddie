@@ -70,6 +70,8 @@ CREATE TABLE user_settings (
   daily_learning_time VARCHAR(50) DEFAULT '1 hour',
   primary_goal VARCHAR(100) DEFAULT 'Become job-ready',
   experience_level VARCHAR(50) DEFAULT 'Beginner',
+  user_role VARCHAR(60) NULL,
+  interested_domain VARCHAR(80) NULL,
   notifications_enabled BOOLEAN DEFAULT TRUE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

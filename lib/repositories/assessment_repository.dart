@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../models/assessment.dart';
 import '../models/assessment_result.dart';
 import '../models/question.dart';
+import '../models/skill_data.dart';
 
 class AssessmentRepository {
   AssessmentRepository._internal();
@@ -9,6 +11,8 @@ class AssessmentRepository {
 
   final List<AssessmentResult> _history = [];
   final ValueNotifier<List<AssessmentResult>> historyNotifier = ValueNotifier<List<AssessmentResult>>([]);
+  final Map<String, Set<String>> _seenQuestionIdsBySkill = {};
+  final Random _random = Random();
 
   List<AssessmentResult> get history => List.unmodifiable(_history);
 
@@ -41,31 +45,130 @@ class AssessmentRepository {
     return null;
   }
 
-  /// Retrieves a skill-specific 20-question assessment (10 Easy, 6 Medium, 4 Hard).
-  Assessment getAssessmentForSkill(String skillTitle, String skillCategory) {
+  /// Full 35-MCQ bank per subject (99 subjects × 35 = 3,465 MCQs).
+  List<Question> getQuestionBankForSkill(String skillTitle, String skillCategory) {
     final lowerTitle = skillTitle.toLowerCase();
 
-    List<Question> questions;
+    List<Question> base20;
     if (lowerTitle.contains('python')) {
-      questions = _pythonQuestions;
+      base20 = _pythonQuestions;
     } else if (lowerTitle.contains('flutter') || lowerTitle.contains('mobile') || lowerTitle.contains('dart')) {
-      questions = _flutterQuestions;
+      base20 = _flutterQuestions;
     } else if (lowerTitle.contains('java') && !lowerTitle.contains('script')) {
-      questions = _javaQuestions;
+      base20 = _javaQuestions;
     } else if (lowerTitle.contains('ui') || lowerTitle.contains('ux') || lowerTitle.contains('design')) {
-      questions = _uiUxQuestions;
+      base20 = _uiUxQuestions;
     } else if (lowerTitle.contains('data') || lowerTitle.contains('ai') || lowerTitle.contains('machine')) {
-      questions = _dataScienceQuestions;
+      base20 = _dataScienceQuestions;
     } else {
-      questions = _generateCuratedQuestions(skillTitle, skillCategory);
+      return _generateCuratedQuestions(skillTitle, skillCategory, easyCount: 15, mediumCount: 12, hardCount: 8);
+    }
+
+    final extra15 = _generateCuratedQuestions(
+      skillTitle,
+      skillCategory,
+      easyCount: 5,
+      mediumCount: 6,
+      hardCount: 4,
+      idOffset: 100,
+    );
+    return [...base20, ...extra15];
+  }
+
+  /// Retrieves a balanced skill-specific assessment (default 20 questions: 10 Easy, 6 Medium, 4 Hard; or 15 questions: 6 Easy, 5 Medium, 4 Hard).
+  Assessment getAssessmentForSkill(
+    String skillTitle,
+    String skillCategory, {
+    int questionCount = 20,
+  }) {
+    final bank = getQuestionBankForSkill(skillTitle, skillCategory);
+
+    List<Question> selected;
+    if (questionCount >= 35) {
+      selected = bank;
+    } else if (questionCount == 15) {
+      selected = _pickNonRepeatingQuestions(
+        skillTitle.toLowerCase().trim(),
+        bank,
+        easyCount: 6,
+        mediumCount: 5,
+        hardCount: 4,
+      );
+    } else {
+      final easy = bank.where((q) => q.difficulty == QuestionDifficulty.easy).take(10);
+      final med = bank.where((q) => q.difficulty == QuestionDifficulty.medium).take(6);
+      final hard = bank.where((q) => q.difficulty == QuestionDifficulty.hard).take(4);
+      selected = [...easy, ...med, ...hard];
     }
 
     return Assessment(
       id: 'asmt_${skillTitle.replaceAll(' ', '_').toLowerCase()}',
       skillTitle: skillTitle,
       skillCategory: skillCategory,
-      questions: questions,
+      questions: selected,
     );
+  }
+
+  Assessment buildAssessmentFromBank({
+    required String skillTitle,
+    required String skillCategory,
+    required List<Question> bank,
+    int questionCount = 15,
+  }) {
+    final selected = questionCount >= 35
+        ? bank
+        : _pickNonRepeatingQuestions(
+            skillTitle.toLowerCase().trim(),
+            bank,
+            easyCount: 6,
+            mediumCount: 5,
+            hardCount: 4,
+          );
+
+    return Assessment(
+      id: 'asmt_${skillTitle.replaceAll(' ', '_').toLowerCase()}',
+      skillTitle: skillTitle,
+      skillCategory: skillCategory,
+      questions: selected,
+    );
+  }
+
+  List<Question> _pickNonRepeatingQuestions(
+    String skillKey,
+    List<Question> bank, {
+    required int easyCount,
+    required int mediumCount,
+    required int hardCount,
+  }) {
+    final seen = _seenQuestionIdsBySkill.putIfAbsent(skillKey, () => <String>{});
+
+    List<Question> pickTier(QuestionDifficulty diff, int count) {
+      final tier = bank.where((q) => q.difficulty == diff).toList();
+      final unseen = tier.where((q) => !seen.contains(q.id)).toList()..shuffle(_random);
+
+      if (unseen.length >= count) {
+        final chosen = unseen.take(count).toList();
+        seen.addAll(chosen.map((q) => q.id));
+        return chosen;
+      }
+
+      // If fewer unseen remain than needed, take all unseen first, reset tier seen, and top up
+      final chosen = <Question>[...unseen];
+      for (final q in tier) {
+        seen.remove(q.id);
+      }
+      final remainingPool = tier.where((q) => !chosen.any((c) => c.id == q.id)).toList()
+        ..shuffle(_random);
+      chosen.addAll(remainingPool.take(count - chosen.length));
+      seen.addAll(chosen.map((q) => q.id));
+      return chosen;
+    }
+
+    return [
+      ...pickTier(QuestionDifficulty.easy, easyCount),
+      ...pickTier(QuestionDifficulty.medium, mediumCount),
+      ...pickTier(QuestionDifficulty.hard, hardCount),
+    ];
   }
 
   // ==========================================
@@ -1334,67 +1437,150 @@ class AssessmentRepository {
     ),
   ];
 
-  /// Fallback curated question generator for other skills in the catalog
-  /// ensuring exactly 10 Easy, 6 Medium, 4 Hard and domain-specific topic tags.
-  static List<Question> _generateCuratedQuestions(String skillTitle, String category) {
+  static List<String> _topicsFor(String skillTitle) {
+    for (final cat in SkillRepository.categories) {
+      for (final s in cat.skills) {
+        if (s.title.toLowerCase() == skillTitle.toLowerCase()) {
+          return [s.basicsTopics, s.coreTopics, s.advancedTopics];
+        }
+      }
+    }
+    return ['Core Fundamentals', 'Applied Practice', 'Advanced Mastery'];
+  }
+
+  static List<String> _splitSubtopics(String raw, String fallback) {
+    final parts = raw
+        .split('·')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? [fallback] : parts;
+  }
+
+  /// Subject-aware question generator supporting 35 distinct MCQs (15 Easy, 12 Medium, 8 Hard).
+  static List<Question> _generateCuratedQuestions(
+    String skillTitle,
+    String category, {
+    int easyCount = 10,
+    int mediumCount = 6,
+    int hardCount = 4,
+    int idOffset = 0,
+  }) {
     final List<Question> list = [];
+    final topics = _topicsFor(skillTitle);
+    final basicsList = _splitSubtopics(topics[0], 'Fundamentals');
+    final coreList = _splitSubtopics(topics[1], 'Core Concepts');
+    final advList = _splitSubtopics(topics[2], 'Advanced Mastery');
+    final slug = skillTitle.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
 
-    // 10 Easy
-    for (int i = 1; i <= 10; i++) {
+    const easyTemplates = [
+      'In {skill}, why is "{sub}" taught at the beginner stage?',
+      'Which statement accurately describes "{sub}" in {skill}?',
+      'When starting {skill}, what does "{sub}" help you do first?',
+      'Which habit shows a solid grasp of "{sub}" in {skill}?',
+      'In {cat}, how does "{sub}" support learning {skill}?',
+    ];
+
+    const mediumTemplates = [
+      'When solving intermediate {skill} tasks with "{sub}", which practice works best?',
+      'How do you avoid common mistakes while applying "{sub}" in {skill}?',
+      'In a real {skill} scenario involving "{sub}", what should you prioritize?',
+      'Which approach makes "{sub}" easier to reason about in {skill}?',
+    ];
+
+    const hardTemplates = [
+      'At an advanced level in {skill}, what is key to mastering "{sub}"?',
+      'Under complex constraints in {skill}, how should you handle "{sub}"?',
+      'Which strategy best prevents subtle errors when using "{sub}" in {skill}?',
+      'What distinguishes expert-level "{sub}" in {skill} ({cat})?',
+    ];
+
+    for (int i = 1; i <= easyCount; i++) {
+      final n = i + idOffset;
+      final sub = basicsList[(i - 1) % basicsList.length];
+      final stem = easyTemplates[(i - 1) % easyTemplates.length]
+          .replaceAll('{skill}', skillTitle)
+          .replaceAll('{sub}', sub)
+          .replaceAll('{cat}', category);
+      final correctIdx = i % 4;
+      final distractors = [
+        'It skips foundational rules to jump straight to advanced topics',
+        'It is only used when ignoring structure and accuracy',
+        'It replaces all other concepts in $category',
+      ];
+      final correctText =
+          'It builds clear, reliable fundamentals around $sub in $skillTitle';
+      final options = List<String>.from(distractors)..insert(correctIdx, correctText);
+
       list.add(
         Question(
-          id: '${skillTitle.toLowerCase().replaceAll(' ', '_')}_e$i',
-          question: 'In $skillTitle, what is the core purpose of foundational practice standard #$i?',
-          options: [
-            'Establishes base architecture and syntax conventions',
-            'Manages hardware registers directly',
-            'Bypasses security checkpoints',
-            'Deletes cache memory automatically',
-          ],
-          correctOptionIndex: 0,
+          id: '${slug}_e$n',
+          question: stem,
+          options: options,
+          correctOptionIndex: correctIdx,
           difficulty: QuestionDifficulty.easy,
-          topic: 'Core Foundations',
-          explanation: 'Standard foundational principles in $skillTitle ensure consistency, clarity, and maintainable baseline code.',
+          topic: sub,
+          explanation: 'Understanding $sub gives you a dependable foundation for $skillTitle.',
         ),
       );
     }
 
-    // 6 Medium
-    for (int i = 1; i <= 6; i++) {
+    for (int i = 1; i <= mediumCount; i++) {
+      final n = i + idOffset;
+      final sub = coreList[(i - 1) % coreList.length];
+      final stem = mediumTemplates[(i - 1) % mediumTemplates.length]
+          .replaceAll('{skill}', skillTitle)
+          .replaceAll('{sub}', sub)
+          .replaceAll('{cat}', category);
+      final correctIdx = (i + 1) % 4;
+      final distractors = [
+        'Guessing outputs without checking intermediate steps',
+        'Avoiding practice problems and relying only on memorization',
+        'Mixing unrelated assumptions without verifying logic',
+      ];
+      final correctText =
+          'Breaking the task into clear steps and verifying $sub';
+      final options = List<String>.from(distractors)..insert(correctIdx, correctText);
+
       list.add(
         Question(
-          id: '${skillTitle.toLowerCase().replaceAll(' ', '_')}_m$i',
-          question: 'When implementing intermediate patterns in $skillTitle, how do you handle state or data flow at milestone #$i?',
-          options: [
-            'Rely on hardcoded global mutable references',
-            'Use structured abstractions, separation of concerns, and clean data contracts',
-            'Skip unit tests to increase execution speed',
-            'Store all data in temporary strings',
-          ],
-          correctOptionIndex: 1,
+          id: '${slug}_m$n',
+          question: stem,
+          options: options,
+          correctOptionIndex: correctIdx,
           difficulty: QuestionDifficulty.medium,
-          topic: 'Architecture & Workflow',
-          explanation: 'Intermediate engineering in $skillTitle mandates separation of concerns and robust data flow.',
+          topic: sub,
+          explanation: 'Applying $sub step-by-step prevents common intermediate mistakes in $skillTitle.',
         ),
       );
     }
 
-    // 4 Hard
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= hardCount; i++) {
+      final n = i + idOffset;
+      final sub = advList[(i - 1) % advList.length];
+      final stem = hardTemplates[(i - 1) % hardTemplates.length]
+          .replaceAll('{skill}', skillTitle)
+          .replaceAll('{sub}', sub)
+          .replaceAll('{cat}', category);
+      final correctIdx = (i + 2) % 4;
+      final distractors = [
+        'Ignoring edge cases and relying on surface-level shortcuts',
+        'Skipping validation when complexity increases',
+        'Treating all scenarios as identical without analysis',
+      ];
+      final correctText =
+          'Systematic analysis, edge-case checks, and deep mastery of $sub';
+      final options = List<String>.from(distractors)..insert(correctIdx, correctText);
+
       list.add(
         Question(
-          id: '${skillTitle.toLowerCase().replaceAll(' ', '_')}_h$i',
-          question: 'Under extreme high-load scenarios in $skillTitle, what is the primary strategy to prevent bottlenecks (pattern #$i)?',
-          options: [
-            'Linear polling with unthrottled thread creation',
-            'Profiling performance hotspots, optimizing memory lifecycle, and utilizing asynchronous concurrency boundaries',
-            'Disabling error logging',
-            'Switching to interpreted scripts without compilation',
-          ],
-          correctOptionIndex: 1,
+          id: '${slug}_h$n',
+          question: stem,
+          options: options,
+          correctOptionIndex: correctIdx,
           difficulty: QuestionDifficulty.hard,
-          topic: 'Advanced Systems & Scale',
-          explanation: 'Advanced $skillTitle architecture requires asynchronous processing, profiling, and memory-conscious concurrency.',
+          topic: sub,
+          explanation: 'Advanced $skillTitle proficiency depends on rigorous analysis of $sub and edge cases.',
         ),
       );
     }

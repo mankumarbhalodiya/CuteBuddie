@@ -62,6 +62,28 @@ function verifyToken(req) {
   }
 }
 
+async function ensureUserSettingsColumns() {
+  const [cols] = await pool.query('SHOW COLUMNS FROM user_settings');
+  const names = new Set(cols.map((c) => c.Field));
+  if (!names.has('user_role')) {
+    await pool.query('ALTER TABLE user_settings ADD COLUMN user_role VARCHAR(60) NULL');
+  }
+  if (!names.has('interested_domain')) {
+    await pool.query('ALTER TABLE user_settings ADD COLUMN interested_domain VARCHAR(80) NULL');
+  }
+}
+
+async function ensureAssessmentsColumns() {
+  const [cols] = await pool.query('SHOW COLUMNS FROM assessments');
+  const names = new Set(cols.map((c) => c.Field));
+  if (!names.has('topic')) {
+    await pool.query('ALTER TABLE assessments ADD COLUMN topic VARCHAR(120) NULL');
+  }
+  if (!names.has('explanation')) {
+    await pool.query('ALTER TABLE assessments ADD COLUMN explanation TEXT NULL');
+  }
+}
+
 async function ensurePasswordResetsTable() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS password_resets (
@@ -332,7 +354,8 @@ async function findOrCreateSocialUser({ provider, providerId, email, username, a
     [provider, providerId, cleanEmail]
   );
 
-  if (rows.length === 0) {
+  const isNewUser = rows.length === 0;
+  if (isNewUser) {
     const [ins] = await pool.query(
       'INSERT INTO users (username, email, password, auth_provider, provider_id, avatar_url) VALUES (?, ?, NULL, ?, ?, ?)',
       [username, cleanEmail, provider, providerId, avatarUrl]
@@ -358,6 +381,7 @@ async function findOrCreateSocialUser({ provider, providerId, email, username, a
   const user = rows[0];
   const token = signToken({ userId: user.id, email: user.email });
   return {
+    isNewUser,
     token,
     user: {
       id: user.id,
@@ -442,7 +466,7 @@ const server = http.createServer(async (req, res) => {
           avatarUrl: existing[0].avatar_url || '',
         };
         const token = signToken({ userId: user.id, email: user.email });
-        return sendJson(res, 200, { success: true, token, user });
+        return sendJson(res, 200, { success: true, isNewUser: false, token, user });
       }
       const [result] = await pool.query(
         'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
@@ -451,7 +475,7 @@ const server = http.createServer(async (req, res) => {
       await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [result.insertId]);
       const user = { id: result.insertId, username: username.trim(), email: cleanEmail };
       const token = signToken({ userId: user.id, email: user.email });
-      return sendJson(res, 201, { success: true, token, user });
+      return sendJson(res, 201, { success: true, isNewUser: true, token, user });
     }
 
     // 3. POST /api/login
@@ -480,6 +504,7 @@ const server = http.createServer(async (req, res) => {
       const token = signToken({ userId: user.id, email: user.email });
       return sendJson(res, 200, {
         success: true,
+        isNewUser: false,
         token,
         user: {
           id: user.id,
@@ -631,6 +656,7 @@ function sendAppRedirect(res, targetUrl) {
         target.searchParams.set('userId', String(authResult.user.id));
         target.searchParams.set('username', authResult.user.username || '');
         target.searchParams.set('email', authResult.user.email || '');
+        target.searchParams.set('isNewUser', authResult.isNewUser ? '1' : '0');
         if (authResult.user.avatarUrl) {
           target.searchParams.set('avatarUrl', authResult.user.avatarUrl);
         }
@@ -898,6 +924,8 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 200, {
         themeMode: s.theme_mode,
         language: s.language,
+        userRole: s.user_role || null,
+        interestedDomain: s.interested_domain || null,
         learningPreferences: {
           dailyLearningTime: s.daily_learning_time,
           primaryGoal: s.primary_goal,
@@ -916,8 +944,15 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'PUT' && parts[0] === 'api' && parts[1] === 'settings') {
       const userId = parseInt(parts[2] || '1', 10);
       if (!requireAuth(req, res, userId)) return;
-      const { themeMode, language, learningPreferences, notificationSettings, notificationsEnabled } =
-        await readBody(req);
+      const {
+        themeMode,
+        language,
+        userRole,
+        interestedDomain,
+        learningPreferences,
+        notificationSettings,
+        notificationsEnabled,
+      } = await readBody(req);
 
       const updates = [];
       const values = [];
@@ -929,6 +964,14 @@ function sendAppRedirect(res, targetUrl) {
       if (language !== undefined) {
         updates.push('language = ?');
         values.push(language);
+      }
+      if (userRole !== undefined) {
+        updates.push('user_role = ?');
+        values.push(userRole);
+      }
+      if (interestedDomain !== undefined) {
+        updates.push('interested_domain = ?');
+        values.push(interestedDomain);
       }
       if (learningPreferences) {
         if (learningPreferences.dailyLearningTime !== undefined) {
@@ -1056,6 +1099,35 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 200, { success: true, roadmapId });
     }
 
+    // 13b. DELETE /api/roadmaps (remove an enrolled roadmap + its stages for userId)
+    if (req.method === 'DELETE' && pathname === '/api/roadmaps') {
+      const body = await readBody(req).catch(() => ({}));
+      const userId = parseInt(body.userId || url.searchParams.get('userId') || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const roadmapId = body.roadmapId || url.searchParams.get('roadmapId');
+      const title = (body.title || url.searchParams.get('title') || '').trim();
+      const numericId = /^\d+$/.test(String(roadmapId || '')) ? parseInt(roadmapId, 10) : null;
+
+      let targetRows = [];
+      if (numericId) {
+        [targetRows] = await pool.query(
+          'SELECT id FROM roadmaps WHERE user_id = ? AND id = ?',
+          [userId, numericId]
+        );
+      }
+      if (targetRows.length === 0 && title) {
+        [targetRows] = await pool.query(
+          'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?)',
+          [userId, title]
+        );
+      }
+      for (const row of targetRows) {
+        await pool.query('DELETE FROM roadmap_stages WHERE roadmap_id = ?', [row.id]);
+        await pool.query('DELETE FROM roadmaps WHERE id = ? AND user_id = ?', [row.id, userId]);
+      }
+      return sendJson(res, 200, { success: true, deletedCount: targetRows.length });
+    }
+
     // POST /api/roadmaps/stage-progress (update stage statuses & recalculate roadmap progress)
     if (req.method === 'POST' && pathname === '/api/roadmaps/stage-progress') {
       const { userId = 1, title, roadmapId, completedPhaseIndices = [] } = await readBody(req);
@@ -1084,6 +1156,41 @@ function sendAppRedirect(res, targetUrl) {
       await pool.query('UPDATE roadmaps SET progress = ? WHERE id = ?', [pct, targetId]);
 
       return sendJson(res, 200, { success: true, progress: pct });
+    }
+
+    // 14a. GET /api/assessments/by-skill?skillName=... (returns full MCQ bank formatted for QuizScreen)
+    if (req.method === 'GET' && pathname === '/api/assessments/by-skill') {
+      const skillName = (url.searchParams.get('skillName') || '').trim();
+      if (!skillName) {
+        return sendJson(res, 400, { error: 'skillName query parameter is required' });
+      }
+      let [skills] = await pool.query(
+        'SELECT id, skill_name FROM skills WHERE LOWER(skill_name) = LOWER(?) LIMIT 1',
+        [skillName]
+      );
+      if (skills.length === 0) {
+        [skills] = await pool.query(
+          'SELECT id, skill_name FROM skills WHERE LOWER(skill_name) LIKE LOWER(?) LIMIT 1',
+          [`%${skillName}%`]
+        );
+      }
+      if (skills.length === 0) return sendJson(res, 200, []);
+
+      const [rows] = await pool.query(
+        'SELECT id, skill_id, question, option_a, option_b, option_c, option_d, correct_answer, difficulty, topic, explanation FROM assessments WHERE skill_id = ?',
+        [skills[0].id]
+      );
+      const letterToIndex = { A: 0, B: 1, C: 2, D: 3 };
+      const formatted = rows.map((r) => ({
+        id: String(r.id),
+        question: r.question,
+        options: [r.option_a, r.option_b, r.option_c, r.option_d],
+        correctOptionIndex: letterToIndex[String(r.correct_answer || 'A').toUpperCase()] ?? 0,
+        difficulty: String(r.difficulty || 'Easy').toLowerCase(),
+        topic: r.topic || skills[0].skill_name,
+        explanation: r.explanation || '',
+      }));
+      return sendJson(res, 200, formatted);
     }
 
     // 14. GET /api/assessments/:skillId (never expose correct_answer)
@@ -1236,7 +1343,9 @@ server.listen(PORT, '0.0.0.0', async () => {
   await testConnection();
   try {
     await ensurePasswordResetsTable();
+    await ensureUserSettingsColumns();
+    await ensureAssessmentsColumns();
   } catch (err) {
-    console.error('[DB] Failed to ensure password_resets table:', err.message);
+    console.error('[DB] Failed startup schema check:', err.message);
   }
 });

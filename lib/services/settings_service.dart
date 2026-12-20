@@ -105,6 +105,18 @@ class SettingsService {
         _repository.updateNotificationSettings(notifs);
         _notificationsNotifier.value = notifs;
       }
+      final remoteRole = settings['userRole'] as String?;
+      final remoteDomain = settings['interestedDomain'] as String?;
+      if (remoteRole != null &&
+          remoteRole.isNotEmpty &&
+          remoteDomain != null &&
+          remoteDomain.isNotEmpty) {
+        await LocalSessionService.instance.saveOnboardingProfile(
+          userId: uid,
+          role: remoteRole,
+          domain: remoteDomain,
+        );
+      }
     }
   }
 
@@ -118,6 +130,27 @@ class SettingsService {
     _repository.updateLearningPreferences(newPrefs);
     _preferencesNotifier.value = newPrefs;
     ApiService.instance.updateUserSettings(learningPreferences: newPrefs);
+  }
+
+  Future<void> saveOnboardingPreferences({
+    required int userId,
+    required String role,
+    required String domain,
+    required LearningPreferences newPrefs,
+  }) async {
+    _repository.updateLearningPreferences(newPrefs);
+    _preferencesNotifier.value = newPrefs;
+    await LocalSessionService.instance.saveOnboardingProfile(
+      userId: userId,
+      role: role,
+      domain: domain,
+    );
+    await ApiService.instance.updateUserSettings(
+      userId: userId,
+      userRole: role,
+      interestedDomain: domain,
+      learningPreferences: newPrefs,
+    );
   }
 
   void updateNotificationSettings(NotificationSettings newSettings) {

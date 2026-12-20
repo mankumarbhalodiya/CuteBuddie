@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/google_logo.dart';
 import '../main_nav_container.dart';
+import 'onboarding_preferences_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,12 +34,33 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  bool _showWakeUpHint = false;
   bool _awaitingOAuthCallback = false;
+  Timer? _wakeUpTimer;
+
+  void _setLoadingState(bool loading) {
+    _wakeUpTimer?.cancel();
+    _wakeUpTimer = null;
+    if (!mounted) return;
+    setState(() {
+      _isLoading = loading;
+      _showWakeUpHint = false;
+    });
+    if (loading) {
+      _wakeUpTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted && _isLoading) {
+          setState(() => _showWakeUpHint = true);
+        }
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Silently pre-wake Render free tier while user types
+    ApiService.instance.checkHealth();
     _oauthChannel.setMethodCallHandler((call) async {
       if (call.method == 'onOAuthCallback' && call.arguments is String) {
         await _handleOAuthCallbackUrl(call.arguments as String);
@@ -57,10 +80,8 @@ class _LoginScreenState extends State<LoginScreen>
     if (state == AppLifecycleState.resumed && _awaitingOAuthCallback) {
       Future.delayed(const Duration(milliseconds: 700), () {
         if (mounted && _awaitingOAuthCallback) {
-          setState(() {
-            _awaitingOAuthCallback = false;
-            _isLoading = false;
-          });
+          _awaitingOAuthCallback = false;
+          _setLoadingState(false);
         }
       });
     }
@@ -68,6 +89,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    _wakeUpTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _oauthChannel.setMethodCallHandler(null);
     _emailController.dispose();
@@ -110,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen>
     ]);
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
+    _setLoadingState(false);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -121,14 +143,22 @@ class _LoginScreenState extends State<LoginScreen>
       ),
     );
 
+    final isNewUser = res['isNewUser'] == true;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const MainNavContainer()),
+      MaterialPageRoute(
+        builder: (_) => isNewUser
+            ? OnboardingPreferencesScreen(
+                userId: userId,
+                displayName: resolvedName,
+              )
+            : const MainNavContainer(),
+      ),
     );
   }
 
   void _showAuthError(String errorMsg) {
     if (!mounted) return;
-    setState(() => _isLoading = false);
+    _setLoadingState(false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(errorMsg),
@@ -141,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _submitForm() async {
     if (_formKey.currentState?.validate() ?? false) {
-      setState(() => _isLoading = true);
+      _setLoadingState(true);
 
       final email = _isSignUp
           ? _emailController.text.trim()
@@ -195,6 +225,7 @@ class _LoginScreenState extends State<LoginScreen>
     final email = uri.queryParameters['email'] ?? '';
     final username = uri.queryParameters['username'] ?? '';
     final avatarUrl = uri.queryParameters['avatarUrl'] ?? '';
+    final isNewUser = uri.queryParameters['isNewUser'] == '1';
 
     if (token == null || token.isEmpty || userId == null) {
       _showAuthError('Google sign-in did not return a valid session');
@@ -207,6 +238,7 @@ class _LoginScreenState extends State<LoginScreen>
     await _completeAuthSuccess(
       {
         'success': true,
+        'isNewUser': isNewUser,
         'token': token,
         'user': {
           'id': userId,
@@ -841,6 +873,18 @@ class _LoginScreenState extends State<LoginScreen>
                                     ),
                             ),
                           ),
+                          if (_isLoading && _showWakeUpHint) ...[
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Waking up cloud server, please wait (up to 45s)...',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

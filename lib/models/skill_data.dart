@@ -8,6 +8,10 @@ class SkillItem {
   final String careerOutlook;
   final String averageSalary;
   final List<AssessmentQuestion> assessmentQuestions;
+  final String emoji;
+  final String basicsTopics;
+  final String coreTopics;
+  final String advancedTopics;
 
   SkillItem({
     required this.title,
@@ -17,6 +21,10 @@ class SkillItem {
     required this.careerOutlook,
     required this.averageSalary,
     required this.assessmentQuestions,
+    this.emoji = '📘',
+    this.basicsTopics = 'Fundamentals · Key Terms · Core Rules',
+    this.coreTopics = 'Problem Solving · Practice · Real Examples',
+    this.advancedTopics = 'Deep Concepts · Optimization · Mastery',
   });
 }
 
@@ -43,216 +51,362 @@ class AssessmentQuestion {
 }
 
 class SkillRepository {
-  static List<SkillCategoryData> get categories => [
-        SkillCategoryData(
-          title: 'Software & Web Development',
-          skills: [
-            _createSkill(
-              'Python Developer',
-              'Software & Web Development',
-              'Master backend development, automation scripts, and API engineering with Python.',
-              ['Python Syntax & Data Structures', 'Django / FastAPI', 'REST & GraphQL APIs', 'Database ORM (PostgreSQL/SQLAlchemy)'],
-              'High Demand (+22% growth)',
-              '\$115,000 / yr',
-              [
-                AssessmentQuestion(
-                  question: 'What is the primary difference between a List and a Tuple in Python?',
-                  options: ['Lists are immutable; Tuples are mutable', 'Lists are mutable; Tuples are immutable', 'Tuples can only store numbers', 'Lists cannot be indexed'],
-                  correctIndex: 1,
-                ),
-                AssessmentQuestion(
-                  question: 'Which framework is primarily used for asynchronous microservices in Python?',
-                  options: ['Flask', 'FastAPI', 'Django', 'Bottle'],
-                  correctIndex: 1,
-                ),
-                AssessmentQuestion(
-                  question: 'What does the "GIL" stand for in Python?',
-                  options: ['Global Interface Language', 'Global Interpreter Lock', 'General Integration Logic', 'Garbage Inspection Loop'],
-                  correctIndex: 1,
-                ),
-              ],
-            ),
-            _createSkill('Java Developer', 'Software & Web Development', 'Build enterprise scale backend applications with Spring Boot and Java.', ['Core Java & OOP', 'Spring Boot Framework', 'Microservices', 'JVM Optimization'], 'Very High Demand', '\$118,000 / yr', []),
-            _createSkill('C++ Developer', 'Software & Web Development', 'High-performance systems programming, game engines, and low-level optimization.', ['Memory Management & Pointers', 'STL & Templates', 'Concurrency & Threads', 'C++20 Standards'], 'Steady Demand', '\$122,000 / yr', []),
-            _createSkill('JavaScript Developer', 'Software & Web Development', 'Build modern full-stack web applications with ES6+, Node.js, and TypeScript.', ['ES6+ Syntax & Async/Await', 'DOM & Event Loop', 'Node.js & Express', 'TypeScript Systems'], 'High Demand', '\$108,000 / yr', []),
-            _createSkill('Frontend Developer', 'Software & Web Development', 'Craft responsive, intuitive user interfaces with modern web standards.', ['React / Vue / Svelte', 'CSS Grid & Modern Design Systems', 'Web Performance & Accessibility', 'State Management'], 'High Demand', '\$105,000 / yr', []),
-            _createSkill('Backend Developer', 'Software & Web Development', 'Design scalable server-side systems, database architecture, and security.', ['RESTful & gRPC APIs', 'SQL & NoSQL Databases', 'Caching (Redis)', 'Distributed Systems'], 'Very High Demand', '\$120,000 / yr', []),
-            _createSkill('Full Stack Developer', 'Software & Web Development', 'End-to-end web engineering from database schema design to responsive UI.', ['Frontend & Backend Synergy', 'API Integration', 'Authentication & JWT', 'CI/CD Pipelines'], 'Highest Demand', '\$125,000 / yr', []),
-            _createSkill('Web Developer', 'Software & Web Development', 'Modern web standard development, SEO optimization, and responsive design.', ['HTML5 / CSS3 / JavaScript', 'CMS & Frameworks', 'Web Accessibility (WCAG)', 'Performance Tuning'], 'Moderate Demand', '\$92,000 / yr', []),
-            _createSkill('PHP / Laravel Developer', 'Software & Web Development', 'Server-side web architecture using PHP 8 and the Laravel ecosystem.', ['Laravel Framework', 'Blade & Livewire', 'Database Migrations', 'MVC Pattern'], 'Steady Demand', '\$98,000 / yr', []),
-            _createSkill('Software Engineer', 'Software & Web Development', 'Fundamental software principles, architecture patterns, and engineering lifecycle.', ['Data Structures & Algorithms', 'System Architecture', 'Design Patterns', 'Testing & Verification'], 'Very High Demand', '\$130,000 / yr', []),
-          ],
-        ),
-        SkillCategoryData(
-          title: 'AI & Data',
-          skills: [
-            _createSkill(
-              'Data Analyst',
-              'AI & Data',
-              'Extract insights from data using SQL, Python, and business intelligence dashboards.',
-              ['SQL Queries & Joins', 'Pandas & NumPy', 'Tableau / PowerBI', 'Statistical Analysis'],
-              'High Demand (+25% growth)',
-              '\$95,000 / yr',
-              [
-                AssessmentQuestion(
-                  question: 'Which SQL clause is used to aggregate data based on grouped columns?',
-                  options: ['ORDER BY', 'GROUP BY', 'HAVING BY', 'WHERE'],
-                  correctIndex: 1,
-                ),
-                AssessmentQuestion(
-                  question: 'Which Python library is primarily used for data manipulation and DataFrames?',
-                  options: ['NumPy', 'Pandas', 'Matplotlib', 'Scipy'],
-                  correctIndex: 1,
-                ),
-              ],
-            ),
-            _createSkill(
-              'Data Scientist',
-              'AI & Data',
-              'Build predictive machine learning models and discover deep patterns in big data.',
-              ['Statistical Modeling', 'Machine Learning (Scikit-Learn)', 'Feature Engineering', 'Data Visualization'],
-              'Exponential Growth',
-              '\$135,000 / yr',
-              [
-                AssessmentQuestion(
-                  question: 'What is overfitting in Machine Learning?',
-                  options: ['Model performs well on training data but poorly on test data', 'Model performs poorly on both training and test data', 'Model trains too quickly', 'Data has too few features'],
-                  correctIndex: 0,
-                ),
-                AssessmentQuestion(
-                  question: 'Which algorithm is commonly used for classification problems?',
-                  options: ['Linear Regression', 'Logistic Regression', 'K-Means Clustering', 'PCA'],
-                  correctIndex: 1,
-                ),
-              ],
-            ),
-            _createSkill('Machine Learning Engineer', 'AI & Data', 'Deploy scalable ML pipelines, neural networks, and MLOps workflows.', ['Deep Learning (PyTorch/TensorFlow)', 'Model Deployment', 'MLOps & Feature Stores', 'Model Optimization'], 'Exponential Growth', '\$145,000 / yr', []),
-            _createSkill('AI Engineer', 'AI & Data', 'Build intelligent applications leveraging Large Language Models, RAG, and AI agents.', ['LLM Fine-tuning & RAG', 'LangChain / LlamaIndex', 'Vector Databases (Pinecone/Chroma)', 'Prompt Engineering'], 'Critical Emerging Role', '\$150,000 / yr', []),
-            _createSkill('Data Engineer', 'AI & Data', 'Construct big data pipelines, data warehouses, and ETL streaming infrastructure.', ['Apache Spark & Airflow', 'Data Warehousing (Snowflake/BigQuery)', 'ETL Pipeline Design', 'Scala & Python'], 'Very High Demand', '\$138,000 / yr', []),
-            _createSkill('Generative AI Engineer', 'AI & Data', 'Develop state-of-the-art GenAI models, diffusion models, and AI agent platforms.', ['Transformer Architectures', 'Multimodal Models', 'Fine-tuning & LoRA', 'AI Safety & Alignment'], 'Explosive Growth', '\$160,000 / yr', []),
-          ],
-        ),
-        SkillCategoryData(
-          title: 'Mobile & Cross-Platform',
-          skills: [
-            _createSkill(
-              'Flutter Developer',
-              'Mobile & Cross-Platform',
-              'Build beautiful, natively compiled applications for mobile, web, and desktop from a single codebase.',
-              ['Dart Programming', 'Flutter Widget Architecture', 'State Management (Provider/Riverpod/Bloc)', 'Custom Animations & Paint'],
-              'High Demand',
-              '\$112,000 / yr',
-              [
-                AssessmentQuestion(
-                  question: 'What is the main difference between StatelessWidget and StatefulWidget in Flutter?',
-                  options: [
-                    'StatelessWidget cannot draw UI',
-                    'StatefulWidget maintains state that can change over time',
-                    'StatelessWidget is only used for text',
-                    'StatefulWidget cannot re-render'
-                  ],
-                  correctIndex: 1,
-                ),
-                AssessmentQuestion(
-                  question: 'Which widget is best suited for building a scrollable list of item chips or cards?',
-                  options: ['Column', 'ListView or Wrap', 'Container', 'Stack'],
-                  correctIndex: 1,
-                ),
-              ],
-            ),
-            _createSkill('iOS Developer', 'Mobile & Cross-Platform', 'Craft native iOS experiences with Swift, SwiftUI, and iOS SDKs.', ['Swift & SwiftUI', 'Combine & Concurrency', 'Core Data / SwiftData', 'App Store Deployment'], 'High Demand', '\$120,000 / yr', []),
-            _createSkill('Android Developer', 'Mobile & Cross-Platform', 'Develop modern native Android apps with Kotlin and Jetpack Compose.', ['Kotlin & Coroutines', 'Jetpack Compose', 'Room Database', 'Android Architecture Components'], 'High Demand', '\$118,000 / yr', []),
-          ],
-        ),
-        SkillCategoryData(
-          title: 'Cybersecurity & Cloud',
-          skills: [
-            _createSkill('DevOps Engineer', 'Cybersecurity & Cloud', 'Automate CI/CD pipelines, container orchestration, and infrastructure as code.', ['Docker & Kubernetes', 'Terraform / Ansible', 'CI/CD (GitHub Actions)', 'Cloud (AWS/GCP/Azure)'], 'Highest Demand', '\$135,000 / yr', []),
-            _createSkill('Cloud Architect', 'Cybersecurity & Cloud', 'Design resilient, scalable cloud platform architectures.', ['AWS / GCP Architecture', 'Serverless Systems', 'Networking & VPC Security', 'Cost Optimization'], 'Very High Demand', '\$155,000 / yr', []),
-            _createSkill('Cybersecurity Specialist', 'Cybersecurity & Cloud', 'Protect applications and cloud networks against vulnerabilities and attacks.', ['Penetration Testing', 'Network Security', 'Cryptography', 'Incident Response'], 'Critical Global Demand', '\$128,000 / yr', []),
-            _createSkill('Systems Engineer', 'Cybersecurity & Cloud', 'Maintain high-availability system operations and operating system internals.', ['Linux Administration', 'Shell Scripting (Bash)', 'System Monitoring', 'Virtualization'], 'Steady Demand', '\$110,000 / yr', []),
-          ],
-        ),
-        SkillCategoryData(
-          title: 'Design & Product',
-          skills: [
-            _createSkill(
-              'UI/UX Designer',
-              'Design & Product',
-              'Design beautiful, intuitive digital experiences, wireframes, and design systems.',
-              ['Figma / Penpot', 'User Research & Persona Design', 'Wireframing & Prototyping', 'Design Systems & Tokens'],
-              'High Demand',
-              '\$102,000 / yr',
-              [
-                AssessmentQuestion(
-                  question: 'What is the main objective of User Journey Mapping in UX Design?',
-                  options: [
-                    'To draw visual icons',
-                    'To understand user actions, thoughts, and emotions across touchpoints',
-                    'To choose color themes',
-                    'To write backend logic'
-                  ],
-                  correctIndex: 1,
-                ),
-              ],
-            ),
-            _createSkill('Product Manager', 'Design & Product', 'Define product vision, roadmap strategy, user feedback loops, and sprint priorities.', ['Product Strategy', 'Agile & Scrum Methodologies', 'User Analytics', 'Feature Prioritization'], 'High Demand', '\$130,000 / yr', []),
-            _createSkill('Technical Writer', 'Design & Product', 'Author comprehensive developer documentation, API guides, and architecture specs.', ['API Documentation', 'Markdown & Static Site Generators', 'Developer Experience (DX)', 'Technical Copywriting'], 'Steady Demand', '\$90,000 / yr', []),
-          ],
-        ),
-      ];
-
-  static SkillItem _createSkill(
-    String title,
-    String category,
-    String description,
-    List<String> keyCompetencies,
-    String careerOutlook,
-    String averageSalary,
-    List<AssessmentQuestion> customQuestions,
-  ) {
-    // Provide default fallback assessment questions if custom list is empty
-    final questions = customQuestions.isNotEmpty
-        ? customQuestions
-        : [
-            AssessmentQuestion(
-              question: 'What is the core prerequisite skill for mastering $title?',
-              options: [
-                'Basic understanding of fundamentals and logic',
-                'Advanced 10 years experience',
-                'Graphic design knowledge',
-                'None required'
-              ],
-              correctIndex: 0,
-            ),
-            AssessmentQuestion(
-              question: 'In professional workflows, how are updates managed in $title projects?',
-              options: [
-                'Version control systems like Git',
-                'Copy pasting files manually',
-                'Emailing ZIP archives',
-                'No tracking needed'
-              ],
-              correctIndex: 0,
-            ),
-          ];
-
+  static SkillItem _buildSkill({
+    required String title,
+    required String category,
+    String emoji = '📘',
+    String? basics,
+    String? core,
+    String? advanced,
+    String? description,
+    String? outlook,
+    String? salary,
+  }) {
+    final b = basics ?? 'Core Concepts · Syntax & Terms · First Steps';
+    final c = core ?? 'Applied Practice · Patterns · Problem Solving';
+    final a = advanced ?? 'Architecture · Edge Cases · Real-World Mastery';
     return SkillItem(
       title: title,
       category: category,
-      description: description,
-      keyCompetencies: keyCompetencies,
-      careerOutlook: careerOutlook,
-      averageSalary: averageSalary,
-      assessmentQuestions: questions,
+      emoji: emoji,
+      basicsTopics: b,
+      coreTopics: c,
+      advancedTopics: a,
+      description:
+          description ?? 'Find your $title starting point and build a structured roadmap from beginner to advanced.',
+      keyCompetencies: [b, c, a, '35-MCQ Assessment Bank'],
+      careerOutlook: outlook ?? 'High demand across industry & academics',
+      averageSalary: salary ?? '\$85,000 - \$135,000',
+      assessmentQuestions: const [],
     );
   }
+
+  static final List<SkillCategoryData> categories = [
+    // 1. Technology & Programming (23 subjects)
+    SkillCategoryData(
+      title: 'Technology & Programming',
+      skills: [
+        _buildSkill(
+          title: 'C Programming',
+          category: 'Technology & Programming',
+          emoji: '⚙️',
+          basics: 'Variables · Operators · Control Flow',
+          core: 'Arrays · Pointers · Functions & Structs',
+          advanced: 'Memory Allocation · File I/O · Bitwise Ops',
+        ),
+        _buildSkill(
+          title: 'C++',
+          category: 'Technology & Programming',
+          emoji: '🧩',
+          basics: 'Syntax · References · Functions',
+          core: 'Classes · Inheritance · STL Containers',
+          advanced: 'Templates · Smart Pointers · Move Semantics',
+        ),
+        _buildSkill(
+          title: 'Java',
+          category: 'Technology & Programming',
+          emoji: '☕',
+          basics: 'JVM · Data Types · Conditionals',
+          core: 'OOP · Collections · Exception Handling',
+          advanced: 'Streams · Multithreading · Spring Basics',
+        ),
+        _buildSkill(
+          title: 'Python',
+          category: 'Technology & Programming',
+          emoji: '🐍',
+          basics: 'Variables · Operators · Conditions',
+          core: 'Loops · Functions · Lists & Dicts',
+          advanced: 'OOP · Exceptions · File handling',
+        ),
+        _buildSkill(
+          title: 'JavaScript',
+          category: 'Technology & Programming',
+          emoji: '⚡',
+          basics: 'Variables · Scope · Functions',
+          core: 'DOM · Arrays · Promises & Async/Await',
+          advanced: 'Closures · Event Loop · Type-Safe Patterns',
+        ),
+        _buildSkill(
+          title: 'PHP',
+          category: 'Technology & Programming',
+          emoji: '🐘',
+          basics: 'Syntax · Superglobals · Forms',
+          core: 'Sessions · MySQL PDO · OOP PHP',
+          advanced: 'Composer · Security · REST APIs',
+        ),
+        _buildSkill(
+          title: 'PHP / Laravel',
+          category: 'Technology & Programming',
+          emoji: '🔥',
+          basics: 'Routing · Blade Templates · Artisan',
+          core: 'Eloquent ORM · Migrations · Controllers',
+          advanced: 'Queues · Auth Guards · API Resources',
+        ),
+        _buildSkill(
+          title: 'Dart',
+          category: 'Technology & Programming',
+          emoji: '🎯',
+          basics: 'Null Safety · Types · Functions',
+          core: 'Classes · Mixins · Collections',
+          advanced: 'Futures · Streams · Isolates',
+        ),
+        _buildSkill(
+          title: 'Flutter Developer',
+          category: 'Technology & Programming',
+          emoji: '📱',
+          basics: 'Widgets · Layouts · Navigation',
+          core: 'State Management · Forms · REST APIs',
+          advanced: 'Animations · Native Channels · App Release',
+        ),
+        _buildSkill(
+          title: 'HTML',
+          category: 'Technology & Programming',
+          emoji: '🧱',
+          basics: 'Tags · Headings · Links & Media',
+          core: 'Semantic HTML · Forms · Tables',
+          advanced: 'Accessibility (ARIA) · SEO · Canvas',
+        ),
+        _buildSkill(
+          title: 'CSS',
+          category: 'Technology & Programming',
+          emoji: '🎨',
+          basics: 'Selectors · Box Model · Colors',
+          core: 'Flexbox · CSS Grid · Responsive Design',
+          advanced: 'Animations · Custom Properties · Architecture',
+        ),
+        _buildSkill(
+          title: 'React.js',
+          category: 'Technology & Programming',
+          emoji: '⚛️',
+          basics: 'JSX · Components · Props',
+          core: 'Hooks · State · API Fetching',
+          advanced: 'Context · Performance · Next.js Patterns',
+        ),
+        _buildSkill(
+          title: 'Node.js',
+          category: 'Technology & Programming',
+          emoji: '🟢',
+          basics: 'Modules · NPM · File System',
+          core: 'Express · Middleware · REST APIs',
+          advanced: 'Auth & JWT · Streams · Clustering',
+        ),
+        _buildSkill(
+          title: 'Angular',
+          category: 'Technology & Programming',
+          emoji: '🅰️',
+          basics: 'TypeScript · Components · Templates',
+          core: 'Services · DI · Reactive Forms',
+          advanced: 'RxJS · Lazy Loading · NgRx',
+        ),
+        _buildSkill(
+          title: 'Vue.js',
+          category: 'Technology & Programming',
+          emoji: '💚',
+          basics: 'Directives · Templates · Reactivity',
+          core: 'Composition API · Vue Router · Pinia',
+          advanced: 'SSR · Custom Composables · Optimization',
+        ),
+        _buildSkill(
+          title: '.NET / C#',
+          category: 'Technology & Programming',
+          emoji: '🔷',
+          basics: 'C# Types · LINQ Basics · Classes',
+          core: 'ASP.NET Core · Entity Framework · DI',
+          advanced: 'Async Tasks · Microservices · Clean Arch',
+        ),
+        _buildSkill(
+          title: 'SQL',
+          category: 'Technology & Programming',
+          emoji: '🗄️',
+          basics: 'SELECT · WHERE · ORDER BY',
+          core: 'JOINs · GROUP BY · Subqueries',
+          advanced: 'Indexes · Window Functions · Query Tuning',
+        ),
+        _buildSkill(
+          title: 'Database Management Systems (DBMS)',
+          category: 'Technology & Programming',
+          emoji: '🗃️',
+          basics: 'ER Diagrams · Keys · Relational Model',
+          core: 'Normalization · SQL · Transactions',
+          advanced: 'ACID · Concurrency · Indexing & B-Trees',
+        ),
+        _buildSkill(
+          title: 'Data Structures & Algorithms',
+          category: 'Technology & Programming',
+          emoji: '🧠',
+          basics: 'Big-O · Arrays · Strings & Hashing',
+          core: 'Linked Lists · Stacks · Trees & Graphs',
+          advanced: 'Dynamic Programming · Greedy · Shortest Path',
+        ),
+        _buildSkill(
+          title: 'Object-Oriented Programming (OOP)',
+          category: 'Technology & Programming',
+          emoji: '🧱',
+          basics: 'Classes · Objects · Constructors',
+          core: 'Encapsulation · Inheritance · Polymorphism',
+          advanced: 'SOLID Principles · Design Patterns · Interfaces',
+        ),
+        _buildSkill(
+          title: 'Software Development',
+          category: 'Technology & Programming',
+          emoji: '💻',
+          basics: 'Git · Clean Code · Debugging',
+          core: 'Testing · Agile · Code Reviews',
+          advanced: 'CI/CD · Refactoring · Release Management',
+        ),
+        _buildSkill(
+          title: 'API Development',
+          category: 'Technology & Programming',
+          emoji: '🔌',
+          basics: 'HTTP Methods · Status Codes · JSON',
+          core: 'REST Design · Validation · Auth & JWT',
+          advanced: 'Rate Limiting · OpenAPI · GraphQL & Caching',
+        ),
+        _buildSkill(
+          title: 'Full Stack Development',
+          category: 'Technology & Programming',
+          emoji: '🚀',
+          basics: 'HTML/CSS · JavaScript · Git',
+          core: 'Frontend Framework · Backend API · Database',
+          advanced: 'Auth · Cloud Deployment · Scaling & Monitoring',
+        ),
+      ],
+    ),
+
+    // 2. Computer Science (12 subjects)
+    SkillCategoryData(
+      title: 'Computer Science',
+      skills: [
+        _buildSkill(title: 'Computer Networks', category: 'Computer Science', emoji: '🌐', basics: 'OSI Model · IP Addressing · DNS', core: 'TCP/UDP · HTTP/HTTPS · Routing', advanced: 'Congestion Control · TLS · Firewalls'),
+        _buildSkill(title: 'Operating Systems', category: 'Computer Science', emoji: '🖥️', basics: 'Processes · Threads · System Calls', core: 'CPU Scheduling · Deadlocks · Memory Paging', advanced: 'Virtual Memory · File Systems · Concurrency'),
+        _buildSkill(title: 'Software Engineering', category: 'Computer Science', emoji: '📐', basics: 'SDLC · Requirements · UML', core: 'Architecture · Testing · Version Control', advanced: 'DevOps · Maintainability · Risk Management'),
+        _buildSkill(title: 'Database Management', category: 'Computer Science', emoji: '💾', basics: 'Tables · Schemas · Constraints', core: 'Joins · Views · Stored Procedures', advanced: 'Sharding · Replication · Query Plans'),
+        _buildSkill(title: 'Computer Architecture', category: 'Computer Science', emoji: '🔧', basics: 'ALU · Registers · Instruction Cycle', core: 'Pipelining · Cache Memory · Bus Design', advanced: 'RISC-V · Branch Prediction · Multicore'),
+        _buildSkill(title: 'Cloud Computing', category: 'Computer Science', emoji: '☁️', basics: 'IaaS/PaaS/SaaS · Regions · VMs', core: 'Containers · Serverless · Object Storage', advanced: 'Kubernetes · IAM Security · Auto-Scaling'),
+        _buildSkill(title: 'Distributed Systems', category: 'Computer Science', emoji: '🔗', basics: 'Latency · Clocks · RPC', core: 'CAP Theorem · Replication · Consensus', advanced: 'Raft/Paxos · Eventual Consistency · Fault Tolerance'),
+        _buildSkill(title: 'Computer Organization', category: 'Computer Science', emoji: '🔌', basics: 'Logic Gates · Binary · Flip-Flops', core: 'Addressing Modes · I/O · Control Unit', advanced: 'DMA · Interrupts · Memory Hierarchy'),
+        _buildSkill(title: 'Theory of Computation', category: 'Computer Science', emoji: '♾️', basics: 'DFA · NFA · Regular Expressions', core: 'Context-Free Grammars · Pushdown Automata', advanced: 'Turing Machines · Decidability · P vs NP'),
+        _buildSkill(title: 'Compiler Design', category: 'Computer Science', emoji: '🛠️', basics: 'Lexical Analysis · Tokens · Grammars', core: 'Parsing · AST · Semantic Analysis', advanced: 'Intermediate Code · Register Allocation · Optimization'),
+        _buildSkill(title: 'Microprocessors', category: 'Computer Science', emoji: '🎛️', basics: '8085/8086 · Pinouts · Registers', core: 'Assembly · Addressing · Interrupts', advanced: 'Interfacing · Timers · Embedded Bus'),
+        _buildSkill(title: 'System Design', category: 'Computer Science', emoji: '🏗️', basics: 'Load Balancers · DNS · Caching', core: 'Databases · Message Queues · CDN', advanced: 'Consistent Hashing · Sharding · High Availability'),
+      ],
+    ),
+
+    // 3. Mathematics (10 subjects)
+    SkillCategoryData(
+      title: 'Mathematics',
+      skills: [
+        _buildSkill(title: 'Basic Mathematics', category: 'Mathematics', emoji: '➕', basics: 'Arithmetic · Fractions · Percentages', core: 'Ratios · Decimals · Exponents', advanced: 'Word Problems · Number Properties · Estimation'),
+        _buildSkill(title: 'Algebra', category: 'Mathematics', emoji: '✖️', basics: 'Expressions · Linear Equations · Inequalities', core: 'Quadratics · Polynomials · Functions', advanced: 'Systems · Logarithms · Complex Numbers'),
+        _buildSkill(title: 'Geometry', category: 'Mathematics', emoji: '📐', basics: 'Angles · Triangles · Circles', core: 'Congruence · Area & Volume · Pythagoras', advanced: 'Coordinate Geometry · Proofs · Transformations'),
+        _buildSkill(title: 'Statistics', category: 'Mathematics', emoji: '📊', basics: 'Mean · Median · Mode & Range', core: 'Variance · Standard Deviation · Distributions', advanced: 'Hypothesis Testing · Regression · Confidence Intervals'),
+        _buildSkill(title: 'Logical Reasoning', category: 'Mathematics', emoji: '🧠', basics: 'Statements · Truth Tables · Patterns', core: 'Syllogisms · Deductions · Venn Diagrams', advanced: 'Formal Proofs · Paradoxes · Game Logic'),
+        _buildSkill(title: 'Calculus', category: 'Mathematics', emoji: '∫', basics: 'Limits · Continuity · Basic Derivatives', core: 'Chain Rule · Integration · Optimization', advanced: 'Differential Equations · Series · Multivariable'),
+        _buildSkill(title: 'Probability', category: 'Mathematics', emoji: '🎲', basics: 'Sample Space · Events · Basic Rules', core: 'Conditional Probability · Bayes Theorem · Permutations', advanced: 'Random Variables · Expected Value · Markov Chains'),
+        _buildSkill(title: 'Linear Algebra', category: 'Mathematics', emoji: '🧮', basics: 'Vectors · Matrices · Dot Product', core: 'Determinants · Linear Systems · Rank', advanced: 'Eigenvalues · SVD · Vector Spaces'),
+        _buildSkill(title: 'Discrete Mathematics', category: 'Mathematics', emoji: '🔢', basics: 'Sets · Relations · Functions', core: 'Combinatorics · Graph Theory · Induction', advanced: 'Recurrence Relations · Lattices · Modular Arithmetic'),
+        _buildSkill(title: 'Trigonometry', category: 'Mathematics', emoji: '📏', basics: 'Sine · Cosine · Tangent Ratios', core: 'Identities · Unit Circle · Graphs', advanced: 'Inverse Trig · Polar Form · Wave Modeling'),
+      ],
+    ),
+
+    // 4. General Knowledge (10 subjects)
+    SkillCategoryData(
+      title: 'General Knowledge',
+      skills: [
+        _buildSkill(title: 'Indian History', category: 'General Knowledge', emoji: '🏛️', basics: 'Indus Valley · Vedic Era · Empires', core: 'Medieval Dynasties · Freedom Struggle · Reformers', advanced: 'Constitutional Milestones · Post-1947 · Heritage'),
+        _buildSkill(title: 'Geography', category: 'General Knowledge', emoji: '🌍', basics: 'Continents · Oceans · Climate Zones', core: 'Rivers · Mountains · Indian Geography', advanced: 'Plate Tectonics · Monsoon · Economic Geography'),
+        _buildSkill(title: 'General Science', category: 'General Knowledge', emoji: '🔬', basics: 'Units · Matter · Human Body', core: 'Light · Electricity · Nutrition & Diseases', advanced: 'Space Missions · Modern Tech · Scientific Laws'),
+        _buildSkill(title: 'Current Affairs', category: 'General Knowledge', emoji: '📰', basics: 'National News · Summits · Appointments', core: 'Global Events · Policies · Tech Updates', advanced: 'Geopolitics · Economic Indices · Treaties'),
+        _buildSkill(title: 'Indian Constitution', category: 'General Knowledge', emoji: '⚖️', basics: 'Preamble · Fundamental Rights · Duties', core: 'Parliament · President · Judiciary', advanced: 'Amendments · Schedules · Federal Structure'),
+        _buildSkill(title: 'World Knowledge', category: 'General Knowledge', emoji: '🗺️', basics: 'Capitals · Currencies · Flags', core: 'UN & Bodies · Wonders · Languages', advanced: 'World History · Global Organizations · Trade'),
+        _buildSkill(title: 'Indian Economy', category: 'General Knowledge', emoji: '💹', basics: 'GDP · Inflation · Banking Basics', core: 'RBI Policy · Union Budget · Sectors', advanced: 'Fiscal Deficit · Five-Year Plans · Trade'),
+        _buildSkill(title: 'Important Personalities', category: 'General Knowledge', emoji: '🌟', basics: 'Scientists · Leaders · Authors', core: 'Nobel Laureates · Innovators · Reformers', advanced: 'Contributions · Historical Impact · Biographies'),
+        _buildSkill(title: 'Sports Knowledge', category: 'General Knowledge', emoji: '🏆', basics: 'Olympics · Cricket · Football Rules', core: 'Tournaments · Trophies · Terms', advanced: 'Records · Governing Bodies · Venues'),
+        _buildSkill(title: 'Awards & Recognition', category: 'General Knowledge', emoji: '🎖️', basics: 'Bharat Ratna · Padma Awards · Nobel', core: 'Oscars · Booker · Sports Honors', advanced: 'Science Prizes · Citations · Milestones'),
+      ],
+    ),
+
+    // 5. Science (10 subjects)
+    SkillCategoryData(
+      title: 'Science',
+      skills: [
+        _buildSkill(title: 'Physics', category: 'Science', emoji: '⚛️', basics: 'Motion · Force · Work & Energy', core: 'Optics · Electricity · Thermodynamics', advanced: 'Electromagnetism · Quantum · Relativity'),
+        _buildSkill(title: 'Chemistry', category: 'Science', emoji: '🧪', basics: 'Atoms · Periodic Table · Bonds', core: 'Acids & Bases · Reactions · Stoichiometry', advanced: 'Organic Chemistry · Electrochemistry · Kinetics'),
+        _buildSkill(title: 'Biology', category: 'Science', emoji: '🧬', basics: 'Cell Structure · Tissues · Classification', core: 'Photosynthesis · Respiration · Ecology', advanced: 'Molecular Biology · Evolution · Immunology'),
+        _buildSkill(title: 'Environmental Science', category: 'Science', emoji: '🌱', basics: 'Ecosystems · Biodiversity · Natural Resources', core: 'Pollution · Climate Change · Conservation', advanced: 'Sustainability · Carbon Cycle · Environmental Law'),
+        _buildSkill(title: 'Astronomy', category: 'Science', emoji: '🔭', basics: 'Solar System · Moon Phases · Stars', core: 'Galaxies · Telescopes · Constellations', advanced: 'Black Holes · Exoplanets · Cosmology'),
+        _buildSkill(title: 'Biotechnology', category: 'Science', emoji: '🧫', basics: 'DNA · Enzymes · Fermentation', core: 'PCR · Cloning · Recombinant DNA', advanced: 'CRISPR · Biopharma · Bioinformatics'),
+        _buildSkill(title: 'Genetics', category: 'Science', emoji: '🧬', basics: 'Genes · Chromosomes · Mendel Laws', core: 'DNA Replication · Mutations · Inheritance', advanced: 'Gene Expression · Epigenetics · Genomics'),
+        _buildSkill(title: 'Human Anatomy', category: 'Science', emoji: '🫀', basics: 'Skeletal · Muscular · Organs', core: 'Circulatory · Nervous · Digestive Systems', advanced: 'Neuroanatomy · Endocrine · Homeostasis'),
+        _buildSkill(title: 'Microbiology', category: 'Science', emoji: '🦠', basics: 'Bacteria · Viruses · Fungi', core: 'Microscopy · Staining · Culture Media', advanced: 'Pathogenesis · Antibiotics · Virology'),
+        _buildSkill(title: 'Space Science', category: 'Science', emoji: '🚀', basics: 'Orbits · Satellites · Rockets', core: 'Propulsion · Space Stations · Rovers', advanced: 'Deep Space Probes · Astrodynamics · James Webb'),
+      ],
+    ),
+
+    // 6. English & Communication (10 subjects)
+    SkillCategoryData(
+      title: 'English & Communication',
+      skills: [
+        _buildSkill(title: 'English Grammar', category: 'English & Communication', emoji: '📝', basics: 'Parts of Speech · Tenses · Articles', core: 'Active/Passive · Prepositions · Clauses', advanced: 'Conditionals · Modifiers · Error Spotting'),
+        _buildSkill(title: 'Vocabulary', category: 'English & Communication', emoji: '📖', basics: 'Root Words · Synonyms · Antonyms', core: 'Idioms · Phrasal Verbs · Collocations', advanced: 'Academic Lexicon · Nuance · Etymology'),
+        _buildSkill(title: 'Sentence Formation', category: 'English & Communication', emoji: '✍️', basics: 'Subject-Verb · Word Order · Punctuation', core: 'Compound & Complex · Connectors · Clarity', advanced: 'Parallelism · Concise Style · Synthesis'),
+        _buildSkill(title: 'Reading Comprehension', category: 'English & Communication', emoji: '👀', basics: 'Main Idea · Skimming · Scanning', core: 'Inference · Tone · Context Clues', advanced: 'Critical Analysis · Arguments · Dense Passages'),
+        _buildSkill(title: 'Communication Skills', category: 'English & Communication', emoji: '💬', basics: 'Active Listening · Clarity · Body Language', core: 'Feedback · Empathy · Public Speaking', advanced: 'Persuasion · Conflict Resolution · Storytelling'),
+        _buildSkill(title: 'Spoken English', category: 'English & Communication', emoji: '🗣️', basics: 'Pronunciation · Everyday Phrases · Greetings', core: 'Fluency · Intonation · Conversations', advanced: 'Debates · Impromptu Speaking · Accent Neutrality'),
+        _buildSkill(title: 'Writing Skills', category: 'English & Communication', emoji: '🖋️', basics: 'Paragraphs · Emails · Summaries', core: 'Essays · Reports · Storytelling', advanced: 'Technical Writing · Editing · Persuasive Copy'),
+        _buildSkill(title: 'Professional Communication', category: 'English & Communication', emoji: '🤝', basics: 'Meeting Etiquette · Formal Emails · Slack', core: 'Presentations · Stakeholder Updates · Proposals', advanced: 'Executive Summaries · Negotiation · Leadership'),
+        _buildSkill(title: 'Business English', category: 'English & Communication', emoji: '💼', basics: 'Office Vocabulary · Calls · Scheduling', core: 'Client Emails · Minutes · Reports', advanced: 'Pitches · Contracts · Cross-Cultural Comms'),
+        _buildSkill(title: 'Interview Communication', category: 'English & Communication', emoji: '🎤', basics: 'Self-Introduction · Strengths · Body Language', core: 'STAR Method · Behavioral Answers · Questions', advanced: 'Salary Negotiation · Case Discussions · Follow-up'),
+      ],
+    ),
+
+    // 7. Aptitude & Reasoning (12 subjects)
+    SkillCategoryData(
+      title: 'Aptitude & Reasoning',
+      skills: [
+        _buildSkill(title: 'Quantitative Aptitude', category: 'Aptitude & Reasoning', emoji: '🔢', basics: 'Percentages · Profit & Loss · Averages', core: 'Time & Work · Speed & Distance · Ratios', advanced: 'Mixtures · Permutations · Compound Interest'),
+        _buildSkill(title: 'Logical Reasoning', category: 'Aptitude & Reasoning', emoji: '🧩', basics: 'Analogies · Odd One Out · Sequences', core: 'Syllogisms · Assumptions · Conclusions', advanced: 'Critical Reasoning · Course of Action · Arguments'),
+        _buildSkill(title: 'Verbal Ability', category: 'Aptitude & Reasoning', emoji: '📚', basics: 'Synonyms · Antonyms · Spellings', core: 'Para Jumbles · Cloze Test · Sentence Correction', advanced: 'Critical Passages · Tone · Verbal Logic'),
+        _buildSkill(title: 'Number Series', category: 'Aptitude & Reasoning', emoji: '🔎', basics: 'Arithmetic · Geometric · Differences', core: 'Squares & Cubes · Alternating Series · Primes', advanced: 'Mixed Operations · Wrong Term · Multi-level'),
+        _buildSkill(title: 'Puzzles', category: 'Aptitude & Reasoning', emoji: '♟️', basics: 'Grid Puzzles · Ordering · Rankings', core: 'Floor & Box · Scheduling · Comparisons', advanced: 'Multi-variable · Constraint Logic · Blood + Grid'),
+        _buildSkill(title: 'Data Interpretation', category: 'Aptitude & Reasoning', emoji: '📈', basics: 'Tables · Bar Charts · Pie Charts', core: 'Line Graphs · Percentages · Ratios', advanced: 'Caselets · Mixed Charts · Data Sufficiency'),
+        _buildSkill(title: 'Blood Relations', category: 'Aptitude & Reasoning', emoji: '👨‍👩‍👧‍👦', basics: 'Family Tree · Generations · Terms', core: 'Pointing Problems · Coded Relations · Paternal/Maternal', advanced: 'Multi-generation · Mixed Clues · Puzzle Trees'),
+        _buildSkill(title: 'Coding-Decoding', category: 'Aptitude & Reasoning', emoji: '🔐', basics: 'Letter Shift · Reverse Alphabet · Positions', core: 'Number Coding · Symbol Substitution · Words', advanced: 'New Pattern Coding · Conditional Rules · Matrix'),
+        _buildSkill(title: 'Direction Sense', category: 'Aptitude & Reasoning', emoji: '🧭', basics: 'Cardinal Directions · Left/Right Turns', core: 'Shortest Distance · Pythagoras · Shadows', advanced: 'Coded Directions · Relative Positions · Angles'),
+        _buildSkill(title: 'Non-Verbal Reasoning', category: 'Aptitude & Reasoning', emoji: '🔷', basics: 'Mirror Images · Water Images · Patterns', core: 'Paper Folding · Embedded Figures · Rotation', advanced: 'Cube & Dice · Figure Series · Spatial Matrices'),
+        _buildSkill(title: 'Seating Arrangement', category: 'Aptitude & Reasoning', emoji: '💺', basics: 'Linear Row · Left/Right Facing · Neighbors', core: 'Circular Table · Facing Center/Out · Two Rows', advanced: 'Square/Hexagon · Vacant Seats · Dual Attributes'),
+        _buildSkill(title: 'Analytical Reasoning', category: 'Aptitude & Reasoning', emoji: '🧠', basics: 'Grouping · Selection · Conditions', core: 'Cause & Effect · Statement-Inference · Networks', advanced: 'Decision Making · Complex Constraints · Games'),
+      ],
+    ),
+
+    // 8. Business & Finance (12 subjects)
+    SkillCategoryData(
+      title: 'Business & Finance',
+      skills: [
+        _buildSkill(title: 'Entrepreneurship', category: 'Business & Finance', emoji: '🚀', basics: 'Ideation · Problem-Solution · MVP', core: 'Business Model · Pitch Deck · Customer Discovery', advanced: 'Unit Economics · Fundraising · Scaling'),
+        _buildSkill(title: 'Marketing', category: 'Business & Finance', emoji: '📣', basics: '4Ps · Target Audience · Positioning', core: 'Branding · Funnels · Market Research', advanced: 'Growth Strategy · Pricing · Go-to-Market'),
+        _buildSkill(title: 'Economics', category: 'Business & Finance', emoji: '⚖️', basics: 'Supply & Demand · Scarcity · Opportunity Cost', core: 'Microeconomics · GDP · Inflation & Markets', advanced: 'Monetary Policy · Fiscal Policy · Game Theory'),
+        _buildSkill(title: 'Financial Literacy', category: 'Business & Finance', emoji: '💵', basics: 'Budgeting · Saving · Emergency Fund', core: 'Credit Score · Loans · Taxes & Insurance', advanced: 'Retirement Planning · Inflation Hedge · Wealth'),
+        _buildSkill(title: 'Business Management', category: 'Business & Finance', emoji: '🏢', basics: 'Planning · Organizing · Leadership', core: 'Operations · KPIs · Team Dynamics', advanced: 'Strategy · Change Management · Governance'),
+        _buildSkill(title: 'Digital Marketing', category: 'Business & Finance', emoji: '📱', basics: 'SEO · Social Media · Content', core: 'Google Ads · Email Funnels · Analytics', advanced: 'CRO · Attribution · Performance Scaling'),
+        _buildSkill(title: 'Human Resource Management', category: 'Business & Finance', emoji: '👥', basics: 'Hiring · Onboarding · Job Descriptions', core: 'Performance Reviews · Payroll · Culture', advanced: 'Retention · Labor Law · Org Design'),
+        _buildSkill(title: 'Accounting', category: 'Business & Finance', emoji: '🧾', basics: 'Debits & Credits · Ledger · Assets/Liabilities', core: 'Balance Sheet · P&L · Cash Flow', advanced: 'Ratio Analysis · Depreciation · Auditing'),
+        _buildSkill(title: 'Financial Management', category: 'Business & Finance', emoji: '🏦', basics: 'Time Value of Money · Working Capital', core: 'NPV · IRR · Cost of Capital', advanced: 'Capital Structure · Risk Management · Valuation'),
+        _buildSkill(title: 'Project Management', category: 'Business & Finance', emoji: '📋', basics: 'Scope · Timeline · Milestones', core: 'Agile/Scrum · Kanban · Risk Register', advanced: 'Critical Path · Stakeholder Mgmt · Earned Value'),
+        _buildSkill(title: 'Business Analytics', category: 'Business & Finance', emoji: '📊', basics: 'KPIs · Excel/Sheets · Data Cleaning', core: 'SQL · Dashboards · Cohort Analysis', advanced: 'Forecasting · A/B Testing · Prescriptive Models'),
+        _buildSkill(title: 'Investment Basics', category: 'Business & Finance', emoji: '📈', basics: 'Stocks · Bonds · Mutual Funds', core: 'Index Funds · Compounding · Diversification', advanced: 'Asset Allocation · Risk/Return · Portfolio Review'),
+      ],
+    ),
+  ];
 }
 
 class ActiveRoadmapManager {
-  static final ValueNotifier<SkillItem?> activeSkillNotifier = ValueNotifier<SkillItem?>(
-    // Default initial active skill to Flutter Developer so the user has an immediate roadmap progress view if wanted
-    SkillRepository.categories[2].skills[0],
+  static final ValueNotifier<SkillItem?> activeSkillNotifier =
+      ValueNotifier<SkillItem?>(
+    SkillRepository.categories.first.skills.firstWhere(
+      (s) => s.title == 'Flutter Developer',
+      orElse: () => SkillRepository.categories.first.skills.first,
+    ),
   );
 
   static void setActiveSkill(SkillItem skill) {

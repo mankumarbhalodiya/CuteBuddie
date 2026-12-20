@@ -92,7 +92,12 @@ class ApiService {
         final user = data['user'] as Map<String, dynamic>;
         _currentUserId = (user['id'] as num).toInt();
         _authToken = data['token'] as String?;
-        return {'success': true, 'token': _authToken, 'user': user};
+        return {
+          'success': true,
+          'isNewUser': data['isNewUser'] == true,
+          'token': _authToken,
+          'user': user,
+        };
       }
       return {'success': false, 'error': data['error'] ?? 'Registration failed'};
     } catch (e) {
@@ -122,7 +127,12 @@ class ApiService {
         final user = data['user'] as Map<String, dynamic>;
         _currentUserId = (user['id'] as num).toInt();
         _authToken = data['token'] as String?;
-        return {'success': true, 'token': _authToken, 'user': user};
+        return {
+          'success': true,
+          'isNewUser': data['isNewUser'] == true,
+          'token': _authToken,
+          'user': user,
+        };
       }
       return {'success': false, 'error': data['error'] ?? 'Invalid credentials'};
     } catch (e) {
@@ -152,7 +162,12 @@ class ApiService {
         final user = data['user'] as Map<String, dynamic>;
         _currentUserId = (user['id'] as num).toInt();
         _authToken = data['token'] as String?;
-        return {'success': true, 'token': _authToken, 'user': user};
+        return {
+          'success': true,
+          'isNewUser': data['isNewUser'] == true,
+          'token': _authToken,
+          'user': user,
+        };
       }
       return {'success': false, 'error': data['error'] ?? 'Google sign-in failed'};
     } catch (e) {
@@ -259,6 +274,8 @@ class ApiService {
     int? userId,
     String? themeMode,
     String? language,
+    String? userRole,
+    String? interestedDomain,
     LearningPreferences? learningPreferences,
     NotificationSettings? notificationSettings,
   }) async {
@@ -267,6 +284,8 @@ class ApiService {
       final payload = <String, dynamic>{};
       if (themeMode != null) payload['themeMode'] = themeMode;
       if (language != null) payload['language'] = language;
+      if (userRole != null) payload['userRole'] = userRole;
+      if (interestedDomain != null) payload['interestedDomain'] = interestedDomain;
       if (learningPreferences != null) {
         payload['learningPreferences'] = learningPreferences.toMap();
       }
@@ -372,6 +391,31 @@ class ApiService {
     }
   }
 
+  Future<bool> unenrollCourse({
+    required String courseId,
+    String? title,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .delete(
+            Uri.parse('$_baseUrl/roadmaps'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              'roadmapId': courseId,
+              'title': title ?? courseId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] unenrollCourse failed: $e');
+      return false;
+    }
+  }
+
   Future<bool> updateMilestoneProgress({
     required String courseId,
     String? title,
@@ -421,6 +465,29 @@ class ApiService {
   // -------------------------------------------------------------
   // Assessments
   // -------------------------------------------------------------
+  Future<List<Map<String, dynamic>>?> fetchAssessmentQuestions(
+    String skillName,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        '$_baseUrl/assessments/by-skill?skillName=${Uri.encodeQueryComponent(skillName)}',
+      );
+      final response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          return decoded.cast<Map<String, dynamic>>();
+        }
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchAssessmentQuestions failed: $e');
+    }
+    return null;
+  }
+
   Future<bool> saveAssessmentResult({
     required String assessmentId,
     required String title,

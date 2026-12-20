@@ -613,7 +613,7 @@ class AssessmentResultScreen extends StatelessWidget {
                   child: TextButton.icon(
                     onPressed: () {
                       final assessment = AssessmentService.instance
-                          .getAssessment(result.skillTitle, result.skillCategory);
+                          .getAssessment(result.skillTitle, result.skillCategory, questionCount: 15);
                       Navigator.of(context).pushReplacement(
                         MaterialPageRoute(
                           builder: (_) => QuizScreen(

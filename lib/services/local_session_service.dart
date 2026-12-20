@@ -14,6 +14,9 @@ class LocalSessionService {
   static const _kThemeMode = 'settings_theme_mode';
   static const _kLanguage = 'settings_language';
   static const _kApiBaseUrl = 'api_base_url';
+  static const _kUserRole = 'onboarding_user_role';
+  static const _kInterestedDomain = 'onboarding_interested_domain';
+  static const _kOnboardingUserId = 'onboarding_user_id';
 
   int _userId = 1;
   bool _isLoggedIn = false;
@@ -23,6 +26,14 @@ class LocalSessionService {
   ThemeMode _themeMode = ThemeMode.system;
   String _language = 'English';
   String? _apiBaseUrl;
+  String _userRole = 'Student';
+  String _interestedDomain = 'Software & Web';
+  int? _onboardingUserId;
+
+  final ValueNotifier<Map<String, String>> onboardingNotifier = ValueNotifier({
+    'role': 'Student',
+    'domain': 'Software & Web',
+  });
 
   int get userId => _userId;
   bool get isLoggedIn => _isLoggedIn;
@@ -32,6 +43,10 @@ class LocalSessionService {
   ThemeMode get themeMode => _themeMode;
   String get language => _language;
   String? get apiBaseUrl => _apiBaseUrl;
+  String get userRole => _userRole;
+  String get interestedDomain => _interestedDomain;
+
+  bool hasCompletedOnboarding(int userId) => _onboardingUserId == userId;
 
   Future<void> init() async {
     try {
@@ -43,6 +58,13 @@ class LocalSessionService {
       _authToken = prefs.getString(_kAuthToken);
       _language = prefs.getString(_kLanguage) ?? 'English';
       _apiBaseUrl = prefs.getString(_kApiBaseUrl);
+      _userRole = prefs.getString(_kUserRole) ?? 'Student';
+      _interestedDomain = prefs.getString(_kInterestedDomain) ?? 'Software & Web';
+      _onboardingUserId = prefs.getInt(_kOnboardingUserId);
+      onboardingNotifier.value = {
+        'role': _userRole,
+        'domain': _interestedDomain,
+      };
 
       final themeName = prefs.getString(_kThemeMode);
       if (themeName != null) {
@@ -111,6 +133,25 @@ class LocalSessionService {
     }
   }
 
+  Future<void> saveOnboardingProfile({
+    required int userId,
+    required String role,
+    required String domain,
+  }) async {
+    _onboardingUserId = userId;
+    _userRole = role;
+    _interestedDomain = domain;
+    onboardingNotifier.value = {'role': role, 'domain': domain};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kOnboardingUserId, userId);
+      await prefs.setString(_kUserRole, role);
+      await prefs.setString(_kInterestedDomain, domain);
+    } catch (e) {
+      debugPrint('[LocalSessionService] saveOnboardingProfile error: $e');
+    }
+  }
+
   Future<void> clearSession() async {
     _userId = 1;
     _isLoggedIn = false;
@@ -119,6 +160,10 @@ class LocalSessionService {
     _authToken = null;
     _themeMode = ThemeMode.system;
     _language = 'English';
+    _userRole = 'Student';
+    _interestedDomain = 'Software & Web';
+    _onboardingUserId = null;
+    onboardingNotifier.value = {'role': _userRole, 'domain': _interestedDomain};
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kUserId);
@@ -128,6 +173,9 @@ class LocalSessionService {
       await prefs.remove(_kIsLoggedIn);
       await prefs.remove(_kThemeMode);
       await prefs.remove(_kLanguage);
+      await prefs.remove(_kUserRole);
+      await prefs.remove(_kInterestedDomain);
+      await prefs.remove(_kOnboardingUserId);
     } catch (e) {
       debugPrint('[LocalSessionService] clearSession error: $e');
     }

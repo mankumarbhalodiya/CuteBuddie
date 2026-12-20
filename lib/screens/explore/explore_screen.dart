@@ -70,6 +70,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final primaryText = theme.colorScheme.onSurface;
+    final secondaryText = isDark ? Colors.white70 : AppTheme.textSecondary;
+    final borderCol = isDark ? Colors.white12 : AppTheme.borderLight;
+
     final allSkills = SkillRepository.categories.expand((c) => c.skills).toList();
     final query = _searchQuery.trim().toLowerCase();
 
@@ -110,25 +117,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 children: [
                   // Title Section (hidden during active search)
                   if (!_isSearchActive) ...[
-                    const Text(
+                    Text(
                       'Explore Roadmaps',
                       style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        color: primaryText,
                         height: 1.25,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Search or select any career role or technology to start your guided learning journey.',
                       style: TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.textSecondary,
-                        height: 1.4,
+                        fontSize: 13,
+                        color: secondaryText,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                   ] else ...[
                     const SizedBox(height: 4),
                   ],
@@ -293,17 +300,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   ),
                                   title: Text(
                                     skill.title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      color: AppTheme.textPrimary,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                      color: primaryText,
                                     ),
                                   ),
                                   subtitle: Text(
                                     skill.category,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppTheme.textSecondary,
+                                      color: secondaryText,
                                     ),
                                   ),
                                   trailing: const Icon(
@@ -332,9 +339,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             const Text(
                               'Recent Searches',
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
                               ),
                             ),
                             GestureDetector(
@@ -360,18 +366,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           runSpacing: 8,
                           children: _searchHistory.map((item) {
                             return ActionChip(
-                              avatar: const Icon(
+                              avatar: Icon(
                                 Icons.history_rounded,
                                 size: 14,
-                                color: AppTheme.textSecondary,
+                                color: secondaryText,
                               ),
                               label: Text(item),
-                              backgroundColor: AppTheme.white,
+                              backgroundColor: cardBg,
                               elevation: 0,
-                              side: const BorderSide(color: AppTheme.borderLight),
-                              labelStyle: const TextStyle(
+                              side: BorderSide(color: borderCol),
+                              labelStyle: TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.textPrimary,
+                                color: primaryText,
                               ),
                               onPressed: () {
                                 _searchController.text = item;
@@ -394,12 +400,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             size: 20,
                           ),
                           const SizedBox(width: 8),
-                          const Text(
+                          Text(
                             'Trending Roadmaps',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
+                              color: primaryText,
                             ),
                           ),
                         ],
@@ -414,13 +420,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         itemBuilder: (context, index) {
                           final skill = trendingSkills[index];
                           return Material(
-                            color: AppTheme.white,
+                            color: cardBg,
                             borderRadius: BorderRadius.circular(14),
                             clipBehavior: Clip.antiAlias,
                             child: Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AppTheme.borderLight),
+                                border: Border.all(color: borderCol),
                               ),
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(
@@ -482,15 +488,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ],
                   ] else ...[
                     // NORMAL EXPLORE VIEW
-                    const Text(
+                    Text(
                       'All Roadmaps by Category',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: primaryText,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     ListView.separated(
                       shrinkWrap: true,
@@ -520,22 +526,23 @@ class _CategorySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = Theme.of(context).colorScheme.onSurface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           category.title,
-          style: const TextStyle(
-            fontSize: 16,
+          style: TextStyle(
+            fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+            color: primaryText,
             letterSpacing: -0.2,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Wrap(
-          spacing: 10,
-          runSpacing: 10,
+          spacing: 8,
+          runSpacing: 8,
           children: category.skills.map((skill) {
             return _SkillChip(skill: skill);
           }).toList(),
@@ -552,6 +559,12 @@ class _SkillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final borderCol = isDark ? Colors.white12 : AppTheme.borderLight;
+    final primaryText = theme.colorScheme.onSurface;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -562,15 +575,15 @@ class _SkillChip extends StatelessWidget {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
-            color: AppTheme.white,
-            borderRadius: BorderRadius.circular(14),
+            color: cardBg,
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: AppTheme.borderLight,
-              width: 1.2,
+              color: borderCol,
+              width: 1.1,
             ),
             boxShadow: [
               BoxShadow(
@@ -582,10 +595,10 @@ class _SkillChip extends StatelessWidget {
           ),
           child: Text(
             skill.title,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
+              color: primaryText,
             ),
           ),
         ),

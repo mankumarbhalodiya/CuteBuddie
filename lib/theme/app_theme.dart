@@ -26,10 +26,26 @@ class AppTheme {
   static const Color borderDark = Color(0xFF2E3D33);
   static const Color inputFillDark = Color(0xFF212E26);
 
+  static TextTheme _buildTextTheme(Color primary, Color secondary) {
+    return TextTheme(
+      headlineSmall: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: primary),
+      titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: primary),
+      titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: primary),
+      titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: primary),
+      bodyLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.normal, color: primary),
+      bodyMedium: TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: primary),
+      bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: secondary),
+      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: primary),
+      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: secondary),
+      labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: secondary),
+    );
+  }
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: backgroundLight,
+      textTheme: _buildTextTheme(textPrimary, textSecondary),
       colorScheme: const ColorScheme.light(
         primary: matchaBrew,
         secondary: almond,
@@ -117,6 +133,7 @@ class AppTheme {
         onSurface: textPrimaryDark,
       ),
       fontFamily: 'Roboto',
+      textTheme: _buildTextTheme(textPrimaryDark, textSecondaryDark),
       appBarTheme: const AppBarTheme(
         backgroundColor: backgroundDark,
         elevation: 0,

@@ -1,8 +1,7 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-class AmbientBackground extends StatefulWidget {
+class AmbientBackground extends StatelessWidget {
   final Widget child;
 
   const AmbientBackground({
@@ -11,74 +10,53 @@ class AmbientBackground extends StatefulWidget {
   });
 
   @override
-  State<AmbientBackground> createState() => _AmbientBackgroundState();
-}
-
-class _AmbientBackgroundState extends State<AmbientBackground> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final progress = _controller.value;
-        final floatOffset1 = math.sin(progress * math.pi * 2) * 16;
-        final floatOffset2 = math.cos(progress * math.pi * 2) * 18;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final baseColor = theme.scaffoldBackgroundColor;
 
-        return Stack(
-          children: [
-            // Background Base
-            Container(color: AppTheme.backgroundLight),
+    return Stack(
+      children: [
+        // Theme-aware base background
+        Positioned.fill(
+          child: Container(color: baseColor),
+        ),
 
-            // Top-Right Ambient Floating Glow
-            Positioned(
-              top: -60 + floatOffset1,
-              right: -50 + floatOffset2,
-              child: Container(
-                width: 260,
-                height: 260,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.almond.withValues(alpha: 0.20),
-                ),
+        // Top-right soft static gradient tint
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.8, -0.8),
+                radius: 1.0,
+                colors: [
+                  AppTheme.almond.withValues(alpha: isDark ? 0.12 : 0.30),
+                  Colors.transparent,
+                ],
               ),
             ),
+          ),
+        ),
 
-            // Bottom-Left Ambient Floating Glow
-            Positioned(
-              bottom: 40 + floatOffset2,
-              left: -80 + floatOffset1,
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.matchaBrew.withValues(alpha: 0.12),
-                ),
+        // Bottom-left soft static gradient tint
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.85, 0.85),
+                radius: 1.05,
+                colors: [
+                  AppTheme.matchaBrew.withValues(alpha: isDark ? 0.14 : 0.15),
+                  Colors.transparent,
+                ],
               ),
             ),
+          ),
+        ),
 
-            // Main Screen Child
-            widget.child,
-          ],
-        );
-      },
+        // Main screen content
+        child,
+      ],
     );
   }
 }
