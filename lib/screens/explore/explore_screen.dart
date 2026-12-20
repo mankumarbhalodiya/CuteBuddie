@@ -140,47 +140,87 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     const SizedBox(height: 4),
                   ],
 
-                  // Search Input Field (No filter button)
-                  TextField(
-                    controller: _searchController,
-                    focusNode: _searchFocusNode,
-                    onTap: () {
-                      if (!_isSearchActive) {
-                        setState(() {
-                          _isSearchActive = true;
-                        });
-                      }
-                    },
-                    onChanged: (val) {
-                      setState(() {
-                        _searchQuery = val;
-                        if (!_isSearchActive) _isSearchActive = true;
-                      });
-                    },
-                    onSubmitted: _onSearchSubmitted,
-                    decoration: InputDecoration(
-                      hintText: 'Search skills, roadmaps, topics...',
-                      prefixIcon: _isSearchActive
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.arrow_back_rounded,
-                                color: AppTheme.textPrimary,
-                              ),
-                              onPressed: _exitSearchMode,
-                            )
-                          : const Icon(Icons.search_rounded),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 20),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                });
-                              },
-                            )
-                          : null,
-                    ),
+                  // Search Input Field + Visible Search Button (No filter button)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          onTap: () {
+                            if (!_isSearchActive) {
+                              setState(() {
+                                _isSearchActive = true;
+                              });
+                            }
+                          },
+                          onChanged: (val) {
+                            setState(() {
+                              _searchQuery = val;
+                              if (!_isSearchActive) _isSearchActive = true;
+                            });
+                          },
+                          onSubmitted: _onSearchSubmitted,
+                          decoration: InputDecoration(
+                            hintText: 'Search skills, roadmaps, topics...',
+                            prefixIcon: _isSearchActive
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                    onPressed: _exitSearchMode,
+                                  )
+                                : const Icon(Icons.search_rounded),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear_rounded, size: 20),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                      });
+                                    },
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 50,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            if (!_isSearchActive) {
+                              setState(() {
+                                _isSearchActive = true;
+                              });
+                              _searchFocusNode.requestFocus();
+                            } else {
+                              _onSearchSubmitted(_searchController.text);
+                              _searchFocusNode.unfocus();
+                            }
+                          },
+                          icon: const Icon(Icons.search_rounded, size: 18),
+                          label: const Text(
+                            'Search',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.matchaBrew,
+                            foregroundColor: AppTheme.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 20),
 

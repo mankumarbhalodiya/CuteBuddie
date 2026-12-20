@@ -91,6 +91,10 @@ async function ensureAssessmentsColumns() {
      AND a1.question = a2.question
      AND a1.id > a2.id
   `);
+
+  // Clean up any accidental numeric-only or slug-only skill/roadmap rows (e.g., '30008', 'indian_history', 'python_dev')
+  await pool.query(`DELETE FROM roadmaps WHERE title REGEXP '^[0-9]+$' OR (title LIKE '%\\_%' AND BINARY title = BINARY LOWER(title))`);
+  await pool.query(`DELETE FROM skills WHERE skill_name REGEXP '^[0-9]+$' OR (skill_name LIKE '%\\_%' AND BINARY skill_name = BINARY LOWER(skill_name))`);
 }
 
 async function ensurePasswordResetsTable() {
@@ -414,14 +418,23 @@ function getLanIp() {
 async function resolveSkillId(skillId, skillName, category = 'General') {
   if (skillId) return Number(skillId);
   if (!skillName) return null;
+  const trimmed = String(skillName).trim();
+  if (/^\d+$/.test(trimmed)) {
+    const numId = Number(trimmed);
+    const [rmRows] = await pool.query('SELECT skill_id FROM roadmaps WHERE id = ? LIMIT 1', [numId]);
+    if (rmRows.length > 0 && rmRows[0].skill_id) return rmRows[0].skill_id;
+    const [skRows] = await pool.query('SELECT id FROM skills WHERE id = ? LIMIT 1', [numId]);
+    if (skRows.length > 0) return skRows[0].id;
+    return null;
+  }
   const [rows] = await pool.query(
     'SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) LIMIT 1',
-    [skillName]
+    [trimmed]
   );
   if (rows.length > 0) return rows[0].id;
   const [ins] = await pool.query(
     'INSERT INTO skills (skill_name, category, description) VALUES (?, ?, ?)',
-    [skillName, category, `${skillName} learning track`]
+    [trimmed, category, `${trimmed} learning track`]
   );
   return ins.insertId;
 }

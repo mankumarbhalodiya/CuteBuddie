@@ -318,7 +318,7 @@ void main() {
       expect(find.text('Medium'), findsOneWidget);
       expect(find.text('Hard'), findsOneWidget);
       expect(find.text('Strong Areas (2)'), findsOneWidget);
-      expect(find.text('Specialization Tracks (roadmap.sh)'), findsOneWidget);
+      expect(find.text('Specialization Tracks (roadmap.sh)'), findsNothing);
       expect(find.text('View Personalized Roadmap'), findsOneWidget);
       expect(find.text('View Learning Resources'), findsOneWidget);
       expect(find.text('Retake Assessment'), findsOneWidget);

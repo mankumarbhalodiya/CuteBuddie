@@ -170,6 +170,64 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _confirmExitQuiz() async {
+    if (_isSubmitting || _isTerminated || !mounted) return;
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppTheme.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.exit_to_app_rounded, color: AppTheme.matchaBrew, size: 24),
+              SizedBox(width: 10),
+              Text(
+                'Exit Quiz?',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Are you sure you want to exit the ${widget.assessment.skillTitle} quiz?\n\nYour current progress (${_currentIndex + 1} of ${widget.assessment.totalQuestions} questions) will not be saved.',
+            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(
+                'Continue Quiz',
+                style: TextStyle(
+                  color: AppTheme.matchaBrew,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: AppTheme.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Exit Quiz'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldExit == true && mounted) {
+      _isTerminated = true;
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final questions = widget.assessment.questions;
@@ -179,11 +237,32 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     final progress = (_currentIndex + 1) / totalQuestions;
 
     return PopScope(
-      canPop: false, // Prevents manual back gesture / back button
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _confirmExitQuiz();
+        }
+      },
       child: Scaffold(
         backgroundColor: AppTheme.backgroundLight,
         appBar: AppBar(
-          automaticallyImplyLeading: false, // Disables back button
+          automaticallyImplyLeading: false,
+          leading: TextButton.icon(
+            onPressed: _confirmExitQuiz,
+            icon: const Icon(Icons.close_rounded, size: 18, color: AppTheme.textPrimary),
+            label: const Text(
+              'Exit',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.only(left: 10),
+            ),
+          ),
+          leadingWidth: 78,
           title: Text(widget.assessment.skillTitle),
           centerTitle: true,
           actions: [

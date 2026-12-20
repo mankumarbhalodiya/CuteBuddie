@@ -216,6 +216,7 @@ class CourseTrackingService {
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
     ApiService.instance.updateMilestoneProgress(
       courseId: _enrolledCourses[index].id,
+      title: _enrolledCourses[index].title,
       completedPhaseIndices: updatedCompleted.toList(),
     );
   }
@@ -273,7 +274,9 @@ class CourseTrackingService {
 
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
     ApiService.instance.saveQuizScore(
-      courseId: index != -1 ? _enrolledCourses[index].id : skillTitle,
+      courseId: index != -1 ? _enrolledCourses[index].id : _enrolledCourses.last.id,
+      title: skillTitle,
+      category: index != -1 ? _enrolledCourses[index].category : _enrolledCourses.last.category,
       quizScore: percentage,
       quizEarnedPoints: earnedPoints,
       quizTotalPoints: totalPoints,
@@ -295,8 +298,17 @@ class CourseTrackingService {
 
     final synced = <EnrolledCourse>[];
     for (final row in rows) {
-      final title = (row['title'] as String?) ?? '';
-      final langName = (row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python';
+      final title = ((row['title'] as String?) ?? '').trim();
+      final langName = ((row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python').trim();
+      final isBogusNumeric = RegExp(r'^\d+$').hasMatch(title);
+      final isBogusSlug = title.contains('_') && title == title.toLowerCase();
+      if (isBogusNumeric || isBogusSlug) {
+        final badId = row['id']?.toString() ?? '';
+        if (badId.isNotEmpty) {
+          ApiService.instance.unenrollCourse(courseId: badId, title: title);
+        }
+        continue;
+      }
       final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
       final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
       final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();

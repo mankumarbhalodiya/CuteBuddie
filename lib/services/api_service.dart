@@ -429,6 +429,7 @@ class ApiService {
             headers: _headers,
             body: jsonEncode({
               'userId': userId ?? _currentUserId,
+              if (int.tryParse(courseId) != null) 'roadmapId': int.parse(courseId),
               'title': title ?? courseId,
               'completedPhaseIndices': completedPhaseIndices,
             }),
@@ -444,6 +445,8 @@ class ApiService {
 
   Future<bool> saveQuizScore({
     required String courseId,
+    String? title,
+    String? category,
     required int quizScore,
     required int quizEarnedPoints,
     required int quizTotalPoints,
@@ -452,8 +455,8 @@ class ApiService {
   }) async {
     return saveAssessmentResult(
       assessmentId: courseId,
-      title: courseId,
-      category: 'General',
+      title: (title != null && title.trim().isNotEmpty) ? title : courseId,
+      category: category ?? 'General',
       scorePercentage: quizScore,
       earnedPoints: quizEarnedPoints,
       totalPoints: quizTotalPoints,

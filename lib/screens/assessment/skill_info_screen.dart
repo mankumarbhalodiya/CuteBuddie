@@ -188,18 +188,18 @@ class SkillInfoScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
 
-                      // Subtitle
+                      // Concise Subject Info
                       Text(
-                        'Find your ${skill.title} starting point and get a roadmap built around it.',
+                        skill.description,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 13.5,
                           color: secondaryText,
-                          height: 1.4,
+                          height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
-                      // Pills: [ 15 questions ] [ ~15 min ] [ Beginner → Advanced ]
+                      // Pills: [ 15 questions ] [ ~15 min ] [ Beginner → Advanced ] [ Career Outlook ]
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -222,9 +222,16 @@ class SkillInfoScreen extends StatelessWidget {
                             border: borderCol,
                             textColor: primaryText,
                           ),
+                          if (skill.careerOutlook.trim().isNotEmpty)
+                            _MetaPill(
+                              label: skill.careerOutlook,
+                              bg: AppTheme.matchaBrew.withValues(alpha: 0.1),
+                              border: AppTheme.matchaBrew.withValues(alpha: 0.25),
+                              textColor: AppTheme.matchaBrew,
+                            ),
                         ],
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 18),
 
                       // WHAT'S INSIDE
                       Container(
@@ -247,7 +254,7 @@ class SkillInfoScreen extends StatelessWidget {
                                 color: secondaryText,
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             _InsideRow(
                               level: 'Basics',
                               topics: skill.basicsTopics,
@@ -255,7 +262,7 @@ class SkillInfoScreen extends StatelessWidget {
                               primaryText: primaryText,
                               secondaryText: secondaryText,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _InsideRow(
                               level: 'Core skills',
                               topics: skill.coreTopics,
@@ -263,7 +270,7 @@ class SkillInfoScreen extends StatelessWidget {
                               primaryText: primaryText,
                               secondaryText: secondaryText,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _InsideRow(
                               level: 'Advanced',
                               topics: skill.advancedTopics,
@@ -274,40 +281,14 @@ class SkillInfoScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
-                      // WHAT YOU'LL GET
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: borderCol),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "WHAT YOU'LL GET",
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.9,
-                                color: secondaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _CheckLine(
-                              text: 'No pass or fail',
-                              textColor: primaryText,
-                            ),
-                            const SizedBox(height: 8),
-                            _CheckLine(
-                              text: 'A personal roadmap at the end',
-                              textColor: primaryText,
-                            ),
-                          ],
+                      // Compact Highlight Line
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _CheckLine(
+                          text: 'No pass or fail · Builds your personal ${skill.title} roadmap',
+                          textColor: secondaryText,
                         ),
                       ),
                     ],
