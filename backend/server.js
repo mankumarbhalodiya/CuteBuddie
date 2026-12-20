@@ -97,6 +97,33 @@ async function sendPasswordResetEmail({ to, username, resetUrl }) {
     </div>
   `;
 
+  if (process.env.BREVO_API_KEY) {
+    const senderEmail = process.env.SMTP_USER || process.env.BREVO_SENDER_EMAIL;
+    if (!senderEmail) {
+      const err = new Error('Set SMTP_USER (sender email) alongside BREVO_API_KEY in Render Environment.');
+      err.statusCode = 503;
+      throw err;
+    }
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': process.env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: 'CuteBuddie', email: senderEmail },
+        to: [{ email: to, name: username || to }],
+        subject,
+        htmlContent: html,
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Brevo email error: ${errText}`);
+    }
+    return;
+  }
+
   if (process.env.RESEND_API_KEY) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -122,7 +149,7 @@ async function sendPasswordResetEmail({ to, username, resetUrl }) {
   const smtpPass = process.env.SMTP_PASS;
   if (!smtpUser || !smtpPass) {
     const err = new Error(
-      'Email service is not configured on server. Add SMTP_USER & SMTP_PASS (Gmail App Password) in Render Environment.'
+      'Email service is not configured on server. Add BREVO_API_KEY or RESEND_API_KEY in Render Environment.'
     );
     err.statusCode = 503;
     throw err;
@@ -134,10 +161,16 @@ async function sendPasswordResetEmail({ to, username, resetUrl }) {
           host: process.env.SMTP_HOST,
           port: parseInt(process.env.SMTP_PORT || '587', 10),
           secure: process.env.SMTP_PORT === '465',
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 10000,
           auth: { user: smtpUser, pass: smtpPass },
         }
       : {
           service: 'gmail',
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 10000,
           auth: { user: smtpUser, pass: smtpPass },
         }
   );
