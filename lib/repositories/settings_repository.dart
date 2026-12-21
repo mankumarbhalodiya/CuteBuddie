@@ -10,7 +10,7 @@ class SettingsRepository {
   UserProfile _userProfile = const UserProfile();
   LearningPreferences _learningPreferences = const LearningPreferences();
   NotificationSettings _notificationSettings = const NotificationSettings();
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
   String _language = 'English';
 
   UserProfile get userProfile => _userProfile;
@@ -43,7 +43,7 @@ class SettingsRepository {
     _userProfile = const UserProfile();
     _learningPreferences = const LearningPreferences();
     _notificationSettings = const NotificationSettings();
-    _themeMode = ThemeMode.system;
+    _themeMode = ThemeMode.light;
     _language = 'English';
   }
 }

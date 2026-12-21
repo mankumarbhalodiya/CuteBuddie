@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
+import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 
 class ReportProblemScreen extends StatefulWidget {
-  const ReportProblemScreen({super.key});
+  final String mode;
+
+  const ReportProblemScreen({
+    super.key,
+    this.mode = 'Problem Report',
+  });
 
   @override
   State<ReportProblemScreen> createState() => _ReportProblemScreenState();
@@ -11,15 +18,32 @@ class ReportProblemScreen extends StatefulWidget {
 
 class _ReportProblemScreenState extends State<ReportProblemScreen> {
   final _controller = TextEditingController();
-  String _selectedCategory = 'Quiz / Assessment';
+  late String _selectedCategory;
+  bool _submitting = false;
 
-  final List<String> _categories = const [
-    'Quiz / Assessment',
-    'Roadmap Content',
-    'UI & Navigation',
-    'Performance / Glitch',
-    'Other Issue',
-  ];
+  bool get _isFeedback => widget.mode.toLowerCase().contains('feedback');
+
+  List<String> get _categories => _isFeedback
+      ? const [
+          'Feature Suggestion',
+          'Roadmap Content',
+          'Quiz Experience',
+          'UI & Design',
+          'General Feedback',
+        ]
+      : const [
+          'Quiz / Assessment',
+          'Roadmap Content',
+          'UI & Navigation',
+          'Performance / Glitch',
+          'Other Issue',
+        ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = _categories.first;
+  }
 
   @override
   void dispose() {
@@ -27,11 +51,12 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     super.dispose();
   }
 
-  void _submitReport() {
-    if (_controller.text.trim().isEmpty) {
+  Future<void> _submitReport() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please describe the issue before submitting'),
+          content: const Text('Please describe the details before submitting'),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -40,23 +65,46 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Thank you! Your feedback has been received.'),
-        backgroundColor: AppTheme.matchaBrew,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+    setState(() => _submitting = true);
+    final profile = SettingsService.instance.userProfile;
+    final res = await ApiService.instance.submitSupportRequest(
+      type: widget.mode,
+      category: _selectedCategory,
+      message: text,
+      userEmail: profile.email,
+      userName: profile.username,
     );
-    Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (res['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Submitted to manbhalodiya22@gmail.com. Thank you!'),
+          backgroundColor: AppTheme.matchaBrew,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      Navigator.pop(context);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['error'] as String? ?? 'Could not submit right now.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Report a Problem'),
+        title: Text(_isFeedback ? 'Send Feedback' : 'Report a Problem'),
         centerTitle: true,
       ),
       body: AmbientBackground(
@@ -117,15 +165,41 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                 ),
                 const SizedBox(height: 28),
 
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.matchaBrew.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.mail_outline_rounded, size: 18, color: AppTheme.matchaBrew),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Messages are delivered directly to manbhalodiya22@gmail.com',
+                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _submitReport,
+                    onPressed: _submitting ? null : _submitReport,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       backgroundColor: AppTheme.matchaBrew,
                     ),
-                    child: const Text('Submit Report', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      _submitting
+                          ? 'Sending...'
+                          : (_isFeedback ? 'Send Feedback' : 'Submit Report'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],

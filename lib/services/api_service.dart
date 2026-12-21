@@ -637,4 +637,95 @@ class ApiService {
       return false;
     }
   }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/change-password'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              'currentPassword': currentPassword,
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(_requestTimeout);
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Password updated successfully.',
+        };
+      }
+      return {
+        'success': false,
+        'error': data['error'] ?? 'Could not update password.',
+      };
+    } catch (e) {
+      debugPrint('[ApiService] changePassword failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
+  Future<Map<String, dynamic>> submitSupportRequest({
+    required String type,
+    required String category,
+    required String message,
+    String? userEmail,
+    String? userName,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/support'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              'type': type,
+              'category': category,
+              'message': message,
+              'userEmail': userEmail ?? '',
+              'userName': userName ?? '',
+            }),
+          )
+          .timeout(_requestTimeout);
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'deliveredViaEmail': data['deliveredViaEmail'] == true,
+          'message': data['message'] ?? 'Submitted to manbhalodiya22@gmail.com',
+        };
+      }
+      return {
+        'success': false,
+        'error': data['error'] ?? 'Could not submit request.',
+      };
+    } catch (e) {
+      debugPrint('[ApiService] submitSupportRequest failed: $e');
+      return {'success': false, 'error': 'Cannot reach server'};
+    }
+  }
+
+  Future<bool> clearServerCache([int? userId]) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/cache/clear'),
+            headers: _headers,
+            body: jsonEncode({'userId': userId ?? _currentUserId}),
+          )
+          .timeout(const Duration(seconds: 15));
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] clearServerCache failed: $e');
+      return false;
+    }
+  }
 }

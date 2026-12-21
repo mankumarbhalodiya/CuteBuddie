@@ -71,6 +71,26 @@ async function ensureUserSettingsColumns() {
   if (!names.has('interested_domain')) {
     await pool.query('ALTER TABLE user_settings ADD COLUMN interested_domain VARCHAR(80) NULL');
   }
+  if (!names.has('notification_json')) {
+    await pool.query('ALTER TABLE user_settings ADD COLUMN notification_json TEXT NULL');
+  }
+}
+
+async function ensureSupportTicketsTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NULL,
+      ticket_type VARCHAR(40) NOT NULL,
+      category VARCHAR(80) NULL,
+      user_email VARCHAR(160) NULL,
+      user_name VARCHAR(120) NULL,
+      message TEXT NOT NULL,
+      recipient_email VARCHAR(160) NOT NULL DEFAULT 'manbhalodiya22@gmail.com',
+      delivered_via_email BOOLEAN DEFAULT FALSE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 }
 
 async function ensureAssessmentsColumns() {
@@ -957,6 +977,125 @@ function sendAppRedirect(res, targetUrl) {
       });
     }
 
+    // 3h. POST /api/change-password (Verifies current password against DB and updates to new password)
+    if (req.method === 'POST' && pathname === '/api/change-password') {
+      const { userId = 1, currentPassword, newPassword } = await readBody(req);
+      const uid = parseInt(userId, 10);
+      if (!requireAuth(req, res, uid)) return;
+
+      if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+        return sendJson(res, 400, {
+          error: 'Current password and a new password (at least 6 characters) are required.',
+        });
+      }
+
+      const [rows] = await pool.query(
+        'SELECT id, password FROM users WHERE id = ? LIMIT 1',
+        [uid]
+      );
+      if (rows.length === 0) {
+        return sendJson(res, 404, { error: 'User not found.' });
+      }
+      const user = rows[0];
+      if (!user.password) {
+        return sendJson(res, 400, {
+          error: 'This account uses Google Sign-In and has no local password set.',
+        });
+      }
+      if (!verifyPassword(String(currentPassword), user.password)) {
+        return sendJson(res, 401, {
+          error: 'Current password is incorrect.',
+        });
+      }
+
+      const hashed = hashPassword(String(newPassword));
+      await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, uid]);
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Password updated in database successfully.',
+      });
+    }
+
+    // 3i. POST /api/support (Sends support / problem report / feedback to manbhalodiya22@gmail.com)
+    if (req.method === 'POST' && pathname === '/api/support') {
+      const {
+        userId = 1,
+        type = 'Support',
+        category = 'General',
+        message = '',
+        userEmail = '',
+        userName = '',
+      } = await readBody(req);
+      const uid = parseInt(userId, 10);
+      if (!requireAuth(req, res, uid)) return;
+      const trimmed = String(message).trim();
+      if (!trimmed) {
+        return sendJson(res, 400, { error: 'Please enter a message before submitting.' });
+      }
+
+      await ensureSupportTicketsTable();
+      const recipient = 'manbhalodiya22@gmail.com';
+      const safeType = String(type).trim() || 'Support';
+      const safeCategory = String(category).trim() || 'General';
+      const safeName = String(userName).trim() || `User #${uid}`;
+      const safeEmail = String(userEmail).trim() || 'Not provided';
+
+      let deliveredViaEmail = false;
+      try {
+        await sendEmail({
+          to: recipient,
+          subject: `[DevJourney ${safeType}] ${safeCategory} - from ${safeName}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #111;">
+              <h3>New ${safeType} Submission</h3>
+              <p><strong>From:</strong> ${safeName} (${safeEmail}, ID: ${uid})</p>
+              <p><strong>Category:</strong> ${safeCategory}</p>
+              <p><strong>Message:</strong></p>
+              <div style="padding: 12px; background: #f4f4f5; border-radius: 8px;">${trimmed.replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</div>
+            </div>
+          `,
+        });
+        deliveredViaEmail = true;
+      } catch (mailErr) {
+        console.warn('[Support] Email delivery skipped/failed:', mailErr.message);
+      }
+
+      await pool.query(
+        `INSERT INTO support_tickets
+          (user_id, ticket_type, category, user_email, user_name, message, recipient_email, delivered_via_email)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [uid, safeType, safeCategory, safeEmail, safeName, trimmed, recipient, deliveredViaEmail]
+      );
+
+      return sendJson(res, 200, {
+        success: true,
+        deliveredViaEmail,
+        recipient,
+        message: deliveredViaEmail
+          ? `Sent to ${recipient}`
+          : `Saved for ${recipient}`,
+      });
+    }
+
+    // 3j. POST /api/cache/clear (Clears temporary cached data & updates DB state)
+    if (req.method === 'POST' && pathname === '/api/cache/clear') {
+      const { userId = 1 } = await readBody(req).catch(() => ({}));
+      const uid = parseInt(userId, 10);
+      if (!requireAuth(req, res, uid)) return;
+
+      try {
+        await pool.query('DELETE FROM quiz_reports WHERE user_id = ?', [uid]);
+      } catch (_) {}
+      try {
+        await pool.query('UPDATE user_settings SET updated_at = NOW() WHERE user_id = ?', [uid]);
+      } catch (_) {}
+
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Cache cleared and database updated.',
+      });
+    }
+
     // 4. GET /api/profile/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'profile') {
       const userId = parseInt(parts[2] || '1', 10);
@@ -1075,6 +1214,12 @@ function sendAppRedirect(res, targetUrl) {
       if (rows.length === 0) return sendJson(res, 404, { error: 'Settings not found' });
 
       const s = rows[0];
+      let parsedNotif = null;
+      if (s.notification_json) {
+        try {
+          parsedNotif = JSON.parse(s.notification_json);
+        } catch (_) {}
+      }
       return sendJson(res, 200, {
         themeMode: s.theme_mode,
         language: s.language,
@@ -1085,11 +1230,13 @@ function sendAppRedirect(res, targetUrl) {
           primaryGoal: s.primary_goal,
           experienceLevel: s.experience_level,
         },
-        notificationSettings: {
+        notificationSettings: parsedNotif || {
           learningReminders: Boolean(s.notifications_enabled),
           dailyReminder: Boolean(s.notifications_enabled),
           roadmapProgress: Boolean(s.notifications_enabled),
           assessmentReminders: Boolean(s.notifications_enabled),
+          learningStreakReminders: Boolean(s.notifications_enabled),
+          achievementNotifications: Boolean(s.notifications_enabled),
         },
       });
     }
@@ -1146,6 +1293,10 @@ function sendAppRedirect(res, targetUrl) {
       if (notifFlag !== undefined) {
         updates.push('notifications_enabled = ?');
         values.push(Boolean(notifFlag));
+      }
+      if (notificationSettings !== undefined) {
+        updates.push('notification_json = ?');
+        values.push(JSON.stringify(notificationSettings));
       }
 
       if (updates.length > 0) {

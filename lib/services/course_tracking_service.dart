@@ -6,6 +6,8 @@ import '../models/subject_roadmap_data.dart';
 import '../repositories/assessment_repository.dart';
 import '../repositories/settings_repository.dart';
 import 'api_service.dart';
+import 'notification_service.dart';
+import 'settings_service.dart';
 
 class CourseTrackingService {
   CourseTrackingService._internal() {
@@ -220,6 +222,21 @@ class CourseTrackingService {
       title: _enrolledCourses[index].title,
       completedPhaseIndices: updatedCompleted.toList(),
     );
+    SettingsService.instance.recalculateLearningLevel();
+    if (updatedCompleted.contains(phaseIndex)) {
+      NotificationService.instance.notify(
+        category: AppNotificationCategory.roadmapProgress,
+        title: 'Module Completed',
+        body: 'Completed a module in ${_enrolledCourses[index].title}.',
+      );
+      if (_enrolledCourses[index].progressPercentage >= 1.0) {
+        NotificationService.instance.notify(
+          category: AppNotificationCategory.achievement,
+          title: 'Roadmap Completed!',
+          body: 'You completed all modules in ${_enrolledCourses[index].title}!',
+        );
+      }
+    }
   }
 
   void toggleTopicCompletion(String skillTitle, int phaseIndex, int topicIndex) {
@@ -274,6 +291,14 @@ class CourseTrackingService {
       title: _enrolledCourses[index].title,
       completedPhaseIndices: updatedPhases.toList(),
     );
+    SettingsService.instance.recalculateLearningLevel();
+    if (allDone) {
+      NotificationService.instance.notify(
+        category: AppNotificationCategory.roadmapProgress,
+        title: 'Module Completed',
+        body: 'Completed ${current.phases[phaseIndex].title} in ${current.title}.',
+      );
+    }
   }
 
   void updateQuizResult({
@@ -337,6 +362,19 @@ class CourseTrackingService {
       quizTotalPoints: totalPoints,
       quizLevel: level,
     );
+    SettingsService.instance.recalculateLearningLevel();
+    NotificationService.instance.notify(
+      category: AppNotificationCategory.quiz,
+      title: 'Quiz Completed',
+      body: '$skillTitle: $percentage% ($level)',
+    );
+    if (percentage >= 80) {
+      NotificationService.instance.notify(
+        category: AppNotificationCategory.achievement,
+        title: 'High Score Achievement!',
+        body: 'Scored $percentage% on $skillTitle!',
+      );
+    }
   }
 
   /// Syncs enrolled courses, milestone progress, and quiz scores from MySQL

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/quiz_report_service.dart';
 import '../../theme/app_theme.dart';
 
-class QuizPdfViewerScreen extends StatefulWidget {
+class QuizPdfViewerScreen extends StatelessWidget {
   final QuizPdfReport report;
 
   const QuizPdfViewerScreen({
@@ -11,43 +11,11 @@ class QuizPdfViewerScreen extends StatefulWidget {
   });
 
   @override
-  State<QuizPdfViewerScreen> createState() => _QuizPdfViewerScreenState();
-}
-
-class _QuizPdfViewerScreenState extends State<QuizPdfViewerScreen> {
-  bool _saving = false;
-
-  Future<void> _savePdf() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    try {
-      final path = await QuizReportService.instance.exportPdfToFile(widget.report);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('PDF saved: $path'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final report = widget.report;
     return Scaffold(
       backgroundColor: const Color(0xFFE4E4E7),
       appBar: AppBar(
         title: Text('${report.subjectName} · Quiz PDF'),
-        actions: [
-          IconButton(
-            tooltip: 'Save PDF File',
-            icon: const Icon(Icons.download_rounded),
-            onPressed: _saving ? null : _savePdf,
-          ),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -141,12 +109,13 @@ class _QuizPdfViewerScreenState extends State<QuizPdfViewerScreen> {
                 else
                   ...List.generate(report.items.length, (i) {
                     final item = report.items[i];
+                    const labels = ['A', 'B', 'C', 'D'];
                     final selText = item.selectedOptionIndex != null &&
                             item.selectedOptionIndex! < item.options.length
-                        ? item.options[item.selectedOptionIndex!]
+                        ? '${item.selectedOptionIndex! < labels.length ? labels[item.selectedOptionIndex!] : ''} - ${item.options[item.selectedOptionIndex!]}'
                         : 'Not answered';
                     final corrText = item.correctOptionIndex < item.options.length
-                        ? item.options[item.correctOptionIndex]
+                        ? '${item.correctOptionIndex < labels.length ? labels[item.correctOptionIndex] : ''} - ${item.options[item.correctOptionIndex]}'
                         : '';
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 16),
@@ -154,16 +123,32 @@ class _QuizPdfViewerScreenState extends State<QuizPdfViewerScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Q${i + 1}. ${item.question}',
+                            '${i + 1}. ${item.question}',
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF111111),
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          ...List.generate(item.options.length, (optIdx) {
+                            final lbl = optIdx < labels.length
+                                ? labels[optIdx]
+                                : '${optIdx + 1}';
+                            return Padding(
+                              padding: const EdgeInsets.only(left: 10, bottom: 2),
+                              child: Text(
+                                '$lbl) ${item.options[optIdx]}',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF3F3F46),
+                                ),
+                              ),
+                            );
+                          }),
                           const SizedBox(height: 4),
                           Text(
-                            'Your Answer: $selText (${item.isCorrect ? "Correct" : "Incorrect"})',
+                            'Your Answer: $selText',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -176,33 +161,16 @@ class _QuizPdfViewerScreenState extends State<QuizPdfViewerScreen> {
                             'Correct Answer: $corrText',
                             style: const TextStyle(
                               fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                               color: Color(0xFF111111),
                             ),
                           ),
-                          if (item.explanation.isNotEmpty)
-                            Text(
-                              'Explanation: ${item.explanation}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF52525B),
-                              ),
-                            ),
                         ],
                       ),
                     );
                   }),
               ],
             ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: ElevatedButton.icon(
-            onPressed: _saving ? null : _savePdf,
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-            label: Text(_saving ? 'Generating PDF...' : 'Save PDF File'),
           ),
         ),
       ),

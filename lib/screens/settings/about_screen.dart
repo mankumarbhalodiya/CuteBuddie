@@ -9,7 +9,7 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('About Cutebuddie'),
         centerTitle: true,
@@ -36,7 +36,7 @@ class AboutScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Text(
-                    'Version 1.0.0+1',
+                    'DevJourney · Version 1.0.0',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -51,24 +51,27 @@ class AboutScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.borderDark
+                          : AppTheme.borderLight,
+                    ),
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'About the Platform',
+                        'About DevJourney',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
                         ),
                       ),
                       SizedBox(height: 10),
                       Text(
-                        'Cutebuddie is designed to help developers, designers, and tech practitioners navigate structured learning roadmaps with confidence. Through targeted 20-question skill assessments, weighted scoring, and diagnostic topic analysis, users can discover their true proficiency level and follow a tailored curriculum designed for mastery.',
+                        'DevJourney (CuteBuddie) helps learners master 99 subjects across 8 core domains with structured module roadmaps, diagnostic skill quizzes, daily practice streaks, and downloadable PDF progress reports.',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.textSecondary,
@@ -80,32 +83,74 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Design Philosophy & Credits
+                // Key Features Card
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.borderDark
+                          : AppTheme.borderLight,
+                    ),
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Design & Architecture',
+                        'Key Capabilities',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
                         ),
                       ),
                       SizedBox(height: 10),
                       Text(
-                        '• Built with Flutter & Dart\n'
-                        '• Custom Material 3 Design System (Almond, Matcha Brew, Eclipse)\n'
-                        '• Modular, clean service and repository architecture\n'
-                        '• Vector graphics by Cutebuddie Design Team',
+                        '• 99 curated subject roadmaps with module-by-module tracking\n'
+                        '• Non-repeating 15-question subject quizzes & PDF reports\n'
+                        '• Daily practice hub with calendar & streak tracking\n'
+                        '• Auto-calculated learning level from your quiz & roadmap activity\n'
+                        '• Real-time study reminders & cloud database sync',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.textSecondary,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Developer & Support Card
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.borderDark
+                          : AppTheme.borderLight,
+                    ),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Support & Contact',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        'Support Email: manbhalodiya22@gmail.com\n'
+                        'Platform: Android / Cross-Platform Flutter',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.textSecondary,
@@ -118,7 +163,7 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 Text(
-                  '© 2026 Cutebuddie. All rights reserved.',
+                  '© 2026 DevJourney / CuteBuddie. All rights reserved.',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppTheme.textMuted.withValues(alpha: 0.8),

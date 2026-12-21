@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
 import 'services/course_tracking_service.dart';
 import 'services/daily_practice_service.dart';
+import 'services/notification_service.dart';
 import 'services/quiz_report_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
@@ -23,6 +24,7 @@ Future<void> _syncAllFromBackend() async {
   await DailyPracticeService.instance.syncForEnrolledCourses(
     CourseTrackingService.instance.enrolledCourses,
   );
+  SettingsService.instance.recalculateLearningLevel();
 }
 
 class CutebuddieApp extends StatefulWidget {
@@ -37,10 +39,12 @@ class _CutebuddieAppState extends State<CutebuddieApp> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationService.instance.init();
   }
 
   @override
   void dispose() {
+    NotificationService.instance.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -59,17 +63,23 @@ class _CutebuddieAppState extends State<CutebuddieApp> with WidgetsBindingObserv
       builder: (context, themeMode, _) {
         return MaterialApp(
           title: 'CuteBuddie',
+          scaffoldMessengerKey: NotificationService.instance.scaffoldMessengerKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeMode,
           builder: (context, child) {
             final mediaQuery = MediaQuery.of(context);
-            return MediaQuery(
-              data: mediaQuery.copyWith(
-                textScaler: const TextScaler.linear(1.0),
-              ),
-              child: child ?? const SizedBox.shrink(),
+            return ValueListenableBuilder<double>(
+              valueListenable: SettingsService.instance.fontScaleNotifier,
+              builder: (context, fontScale, _) {
+                return MediaQuery(
+                  data: mediaQuery.copyWith(
+                    textScaler: TextScaler.linear(fontScale),
+                  ),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
             );
           },
           home: const SplashScreen(),

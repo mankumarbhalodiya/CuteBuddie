@@ -218,10 +218,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         children: [
                           Text(
                             'Roadmaps (${filteredSkills.length})',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           GestureDetector(
@@ -254,9 +254,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: AppTheme.white,
+                                    color: Theme.of(context).cardColor,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: AppTheme.borderLight),
+                                    border: Border.all(
+                                      color: Theme.of(context).brightness == Brightness.dark
+                                          ? AppTheme.borderDark
+                                          : AppTheme.borderLight,
+                                    ),
                                   ),
                                   child: const Icon(
                                     Icons.search_off_rounded,
@@ -267,10 +271,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 const SizedBox(height: 16),
                                 Text(
                                   'No roadmaps found for "$_searchQuery"',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.textPrimary,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -296,13 +300,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           itemBuilder: (context, index) {
                             final skill = filteredSkills[index];
                             return Material(
-                              color: AppTheme.white,
+                              color: Theme.of(context).cardColor,
                               borderRadius: BorderRadius.circular(16),
                               clipBehavior: Clip.antiAlias,
                               child: Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppTheme.borderLight),
+                                  border: Border.all(
+                                    color: Theme.of(context).brightness == Brightness.dark
+                                        ? AppTheme.borderDark
+                                        : AppTheme.borderLight,
+                                  ),
                                 ),
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(

@@ -101,19 +101,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppTheme.backgroundDark : AppTheme.backgroundLight;
+    final fgColor = isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimary;
+    final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+    final pillBg = isDark ? AppTheme.cardDark : AppTheme.white;
+
     return Scaffold(
+      backgroundColor: bgColor,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFFE8D7BF), // Light Almond
-              AppTheme.almond,   // Signature Almond (#D6BD98)
-              Color(0xFFC7AF87), // Rich Almond Accent
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
+        color: bgColor,
         child: SafeArea(
           child: Stack(
             children: [
@@ -126,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   height: 240,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.white.withValues(alpha: 0.15),
+                    color: fgColor.withValues(alpha: 0.04),
                   ),
                 ),
               ),
@@ -138,7 +135,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   height: 300,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.eclipse.withValues(alpha: 0.06),
+                    color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.14 : 0.06),
                   ),
                 ),
               ),
@@ -156,9 +153,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             // App Logo with cool.svg mascot
-                            const AppLogo(
+                            AppLogo(
                               isHero: true,
-                              textColor: AppTheme.eclipse,
+                              textColor: fgColor,
                             ),
                             const SizedBox(height: 28),
 
@@ -168,16 +165,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.eclipse.withValues(alpha: 0.08),
+                                  color: pillBg,
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: AppTheme.eclipse.withValues(alpha: 0.1),
-                                  ),
+                                  border: Border.all(color: borderCol),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'Generating Guided Skill & Career Roadmaps',
                                   style: TextStyle(
-                                    color: AppTheme.eclipse,
+                                    color: fgColor,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.4,
@@ -212,8 +207,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               Container(
                                 width: 6,
                                 height: 6,
-                                decoration: const BoxDecoration(
-                                  color: AppTheme.eclipse,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppTheme.matchaDarkAccent
+                                      : AppTheme.matchaBrew,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -221,7 +218,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               Text(
                                 'POWERED BY CUTEBUDDIE',
                                 style: TextStyle(
-                                  color: AppTheme.eclipse.withValues(alpha: 0.8),
+                                  color: fgColor.withValues(alpha: 0.75),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1.8,

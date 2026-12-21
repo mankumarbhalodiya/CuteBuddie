@@ -391,9 +391,13 @@ class DailyPracticeService extends ChangeNotifier {
       final name = (m['subjectName'] as String?) ?? '';
       if (name.isEmpty) continue;
       final key = name.toLowerCase();
+      final seenRemoteIds = <String>{};
       final qList = (m['questions'] as List? ?? const []).map((qRaw) {
         final q = Map<String, dynamic>.from(qRaw as Map);
         final qIdStr = q['id']?.toString() ?? '';
+        if (qIdStr.isEmpty || !seenRemoteIds.add(qIdStr)) {
+          return null;
+        }
         final localAttKey = '$todayIso::$key';
         final localIdx = _submittedByDateAndSubject[localAttKey]?[qIdStr];
         final attempted = q['attempted'] == true || localIdx != null;
@@ -415,7 +419,7 @@ class DailyPracticeService extends ChangeNotifier {
           isCorrect: q['isCorrect'] as bool? ??
               (subIdx != null ? subIdx == correctIdx : null),
         );
-      }).toList();
+      }).whereType<DailyQuestionItem>().toList();
 
       if (qList.isNotEmpty) {
         _subjects[key] = DailySubjectPractice(
@@ -476,8 +480,33 @@ class DailyPracticeService extends ChangeNotifier {
     final localAttKey = '$todayIso::$key';
     final submittedMap = _submittedByDateAndSubject[localAttKey] ?? const {};
 
-    for (int i = 0; i < 3 && i < pool.length; i++) {
-      final q = pool[(daySeed + i * 7) % pool.length];
+    final seenIds = <String>{};
+    for (int offset = 0; offset < pool.length && selected.length < 3; offset++) {
+      final q = pool[(daySeed + offset * 7) % pool.length];
+      if (!seenIds.add(q.id)) {
+        // Fallback linear probe if step 7 hits a cycle on multiples of 7
+        final fallback = pool[(daySeed + offset) % pool.length];
+        if (!seenIds.add(fallback.id)) continue;
+        final subIdx = submittedMap[fallback.id];
+        selected.add(
+          DailyQuestionItem(
+            id: fallback.id,
+            dbQuestionId: int.tryParse(fallback.id),
+            question: fallback.question,
+            options: fallback.options,
+            correctOptionIndex: fallback.correctOptionIndex,
+            difficulty: _difficultyLabel(fallback.difficulty),
+            topic: fallback.topic.isNotEmpty ? fallback.topic : currentTopic,
+            explanation: fallback.explanation,
+            example: 'Focus area: $currentTopic (${course.title})',
+            constraint: 'Select one best answer and tap Submit.',
+            attempted: subIdx != null,
+            submittedOptionIndex: subIdx,
+            isCorrect: subIdx != null ? subIdx == fallback.correctOptionIndex : null,
+          ),
+        );
+        continue;
+      }
       final subIdx = submittedMap[q.id];
       selected.add(
         DailyQuestionItem(

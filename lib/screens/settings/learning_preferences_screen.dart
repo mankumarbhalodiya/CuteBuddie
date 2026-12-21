@@ -46,7 +46,7 @@ class _LearningPreferencesScreenState extends State<LearningPreferencesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Learning Preferences'),
         centerTitle: true,

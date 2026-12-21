@@ -9,7 +9,7 @@ class AppearanceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Appearance'),
         centerTitle: true,
@@ -39,33 +39,30 @@ class AppearanceScreen extends StatelessWidget {
                   const SizedBox(height: 14),
 
                   Material(
-                    color: AppTheme.white,
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(16),
                     clipBehavior: Clip.antiAlias,
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderLight),
+                        border: Border.all(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.borderDark
+                              : AppTheme.borderLight,
+                        ),
                       ),
                       child: Column(
                         children: [
                           _ThemeOptionTile(
-                            title: 'System Default',
-                            subtitle: 'Automatically adapts to device appearance',
-                            isSelected: currentMode == ThemeMode.system,
-                            onTap: () => SettingsService.instance.setThemeMode(ThemeMode.system),
-                          ),
-                          const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
-                          _ThemeOptionTile(
                             title: 'Light Theme',
-                            subtitle: 'Crisp almond cream & matcha styling',
-                            isSelected: currentMode == ThemeMode.light,
+                            subtitle: 'Crisp Classic Black & White with Matcha Green',
+                            isSelected: currentMode != ThemeMode.dark,
                             onTap: () => SettingsService.instance.setThemeMode(ThemeMode.light),
                           ),
                           const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
                           _ThemeOptionTile(
                             title: 'Dark Theme',
-                            subtitle: 'Deep forest eclipse & warm almond accents',
+                            subtitle: 'Deep charcoal & high-contrast readable styling',
                             isSelected: currentMode == ThemeMode.dark,
                             onTap: () => SettingsService.instance.setThemeMode(ThemeMode.dark),
                           ),

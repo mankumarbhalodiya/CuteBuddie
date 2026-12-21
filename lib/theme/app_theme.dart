@@ -46,6 +46,13 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: backgroundLight,
+      cardColor: cardLight,
+      dividerColor: borderLight,
+      iconTheme: const IconThemeData(color: textPrimary),
+      listTileTheme: const ListTileThemeData(
+        iconColor: matchaBrew,
+        textColor: textPrimary,
+      ),
       textTheme: _buildTextTheme(textPrimary, textSecondary),
       colorScheme: const ColorScheme.light(
         primary: matchaBrew,
@@ -125,6 +132,13 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: backgroundDark,
+      cardColor: cardDark,
+      dividerColor: borderDark,
+      iconTheme: const IconThemeData(color: textPrimaryDark),
+      listTileTheme: const ListTileThemeData(
+        iconColor: matchaDarkAccent,
+        textColor: textPrimaryDark,
+      ),
       colorScheme: const ColorScheme.dark(
         primary: matchaDarkAccent,
         secondary: almond,

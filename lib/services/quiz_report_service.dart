@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/assessment.dart';
 import '../models/assessment_result.dart';
+import '../models/course_roadmap.dart';
+import '../models/user_profile.dart';
 import 'api_service.dart';
 
 class QuizPdfQuestionItem {
@@ -187,35 +190,81 @@ class QuizReportService {
     return report;
   }
 
-  /// Generates a valid PDF 1.4 binary document containing the quiz questions & answers.
+  /// Generates a simple, clean PDF 1.4 document with questions, options, and answers.
   Uint8List generatePdfBytes(QuizPdfReport report) {
+    final dateText = report.completedAt.toLocal().toString().split('.').first;
     final lines = <String>[
-      'CuteBuddie - Quiz Report',
-      'Subject: ${report.subjectName} (${report.category})',
-      'Score: ${report.scorePercentage}% (${report.earnedPoints}/${report.totalPoints} pts) | Level: ${report.level}',
-      'Date: ${report.completedAt.toLocal().toString().split('.').first}',
-      '------------------------------------------------------------',
+      '${report.subjectName} - Quiz Report',
+      'Score: ${report.scorePercentage}% (${report.earnedPoints}/${report.totalPoints})   Date: $dateText',
+      '========================================================================',
+      '',
     ];
 
+    const optionLabels = ['A', 'B', 'C', 'D'];
     for (int i = 0; i < report.items.length; i++) {
       final item = report.items[i];
-      lines.add('Q${i + 1}. ${item.question}');
+      lines.add('${i + 1}. ${item.question}');
+      for (int j = 0; j < item.options.length; j++) {
+        final label = j < optionLabels.length ? optionLabels[j] : '${j + 1}';
+        lines.add('   $label) ${item.options[j]}');
+      }
       final sel = item.selectedOptionIndex != null &&
               item.selectedOptionIndex! < item.options.length
-          ? item.options[item.selectedOptionIndex!]
+          ? '${item.selectedOptionIndex! < optionLabels.length ? optionLabels[item.selectedOptionIndex!] : ''} - ${item.options[item.selectedOptionIndex!]}'
           : 'Not answered';
       final corr = item.correctOptionIndex < item.options.length
-          ? item.options[item.correctOptionIndex]
+          ? '${item.correctOptionIndex < optionLabels.length ? optionLabels[item.correctOptionIndex] : ''} - ${item.options[item.correctOptionIndex]}'
           : '';
-      lines.add('  Your Answer: $sel (${item.isCorrect ? "Correct" : "Incorrect"})');
-      lines.add('  Correct Answer: $corr');
-      if (item.explanation.isNotEmpty) {
-        lines.add('  Explanation: ${item.explanation}');
-      }
+      lines.add('   Your Answer: $sel');
+      lines.add('   Correct Answer: $corr');
       lines.add('');
     }
 
-    // Wrap lines to 82 chars and paginate (~44 lines per A4 page)
+    return _buildPdfFromLines(lines, '${report.subjectName} Quiz Report');
+  }
+
+  static const MethodChannel _filesChannel =
+      MethodChannel('com.cutebuddie.app/files');
+
+  Future<String> _writePdfBytesToFile(Uint8List bytes, String fileName) async {
+    try {
+      final saved = await _filesChannel.invokeMethod<String>(
+        'savePdfToDownloads',
+        {'fileName': fileName, 'bytes': bytes},
+      );
+      if (saved != null && saved.isNotEmpty) {
+        return saved;
+      }
+    } catch (_) {
+      // Fall back on non-Android platforms or unit tests
+    }
+    try {
+      final downloadsDir = Directory('/storage/emulated/0/Download');
+      if (await downloadsDir.exists()) {
+        final file = File('${downloadsDir.path}/$fileName');
+        await file.writeAsBytes(bytes, flush: true);
+        return file.path;
+      }
+    } catch (_) {}
+    final dir = Directory.systemTemp;
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  Future<bool> openLastDownloadedPdf([String? targetPath]) async {
+    try {
+      final ok = await _filesChannel.invokeMethod<bool>(
+        'openPdf',
+        {'target': ?targetPath},
+      );
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Uint8List _buildPdfFromLines(List<String> lines, String fallbackTitle) {
     final wrapped = <String>[];
     for (final line in lines) {
       if (line.length <= 82) {
@@ -232,7 +281,7 @@ class QuizReportService {
     for (int i = 0; i < wrapped.length; i += 44) {
       pages.add(wrapped.sublist(i, (i + 44 < wrapped.length) ? i + 44 : wrapped.length));
     }
-    if (pages.isEmpty) pages.add(['CuteBuddie Quiz Report']);
+    if (pages.isEmpty) pages.add([fallbackTitle]);
 
     String escapePdf(String s) => s
         .replaceAll('\\', '\\\\')
@@ -240,9 +289,7 @@ class QuizReportService {
         .replaceAll(')', '\\)')
         .replaceAll(RegExp(r'[^\x20-\x7E]'), ' ');
 
-    // Build minimal multi-page PDF 1.4
     final objects = <String>[];
-    // 1: Catalog, 2: Pages, 3: Font
     final pageIds = <int>[];
     int nextId = 4;
     final pageObjects = <String>[];
@@ -303,9 +350,59 @@ class QuizReportService {
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
     final fileName = '${safeName}_quiz_report.pdf';
-    final dir = Directory.systemTemp;
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsBytes(bytes, flush: true);
-    return file.path;
+    return _writePdfBytesToFile(bytes, fileName);
+  }
+
+  /// Generates and saves a complete PDF summary of the user's profile,
+  /// enrolled roadmaps, module progress, and quiz scores.
+  Future<String> exportUserSummaryPdf({
+    required UserProfile profile,
+    required List<EnrolledCourse> courses,
+    required String learningLevel,
+  }) async {
+    final lines = <String>[
+      'CuteBuddie - Learning & Roadmap Summary (PDF)',
+      'Generated: ${DateTime.now().toLocal().toString().split('.').first}',
+      '------------------------------------------------------------',
+      'Name: ${profile.username}',
+      'Email: ${profile.email}',
+      'Auto-Calculated Learning Level: $learningLevel',
+      'Enrolled Subjects: ${courses.length}',
+      '------------------------------------------------------------',
+      '',
+    ];
+
+    if (courses.isEmpty) {
+      lines.add('No enrolled roadmaps yet.');
+    } else {
+      for (int i = 0; i < courses.length; i++) {
+        final c = courses[i];
+        final pct = (c.progressPercentage * 100).round();
+        lines.add('${i + 1}. ${c.title} (${c.category})');
+        lines.add(
+          '   Roadmap Progress: $pct% (${c.completedPhasesCount}/${c.phases.length} modules)',
+        );
+        if (c.quizScore != null) {
+          lines.add(
+            '   Quiz Score: ${c.quizScore}% | Level: ${c.quizLevel ?? 'Evaluated'}',
+          );
+        } else {
+          lines.add('   Quiz Score: Not completed');
+        }
+        for (int p = 0; p < c.phases.length; p++) {
+          final done = c.completedPhaseIndices.contains(p);
+          lines.add('   [${done ? 'x' : ' '}] Module ${p + 1}: ${c.phases[p].title}');
+        }
+        lines.add('');
+      }
+    }
+
+    final bytes = _buildPdfFromLines(lines, 'CuteBuddie Learning Summary');
+    final safeUser = profile.username
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final fileName = '${safeUser.isEmpty ? 'user' : safeUser}_learning_summary.pdf';
+    return _writePdfBytesToFile(bytes, fileName);
   }
 }

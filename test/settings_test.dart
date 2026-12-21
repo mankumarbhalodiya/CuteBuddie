@@ -139,33 +139,29 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Verify Section Headers
-      expect(find.text('PROFILE'), findsOneWidget);
-      expect(find.text('LEARNING'), findsOneWidget);
-      expect(find.text('APP'), findsOneWidget);
-      expect(find.text('PRIVACY & SECURITY'), findsOneWidget);
-      expect(find.text('SUPPORT'), findsOneWidget);
-      expect(find.text('ACCOUNT'), findsOneWidget);
-
-      // Verify Key Tiles
-      expect(find.text('My Profile'), findsOneWidget);
-      expect(find.text('My Skills'), findsOneWidget);
-      expect(find.text('Assessment History'), findsOneWidget);
-      expect(find.text('My Roadmaps'), findsOneWidget);
+      // Verify Category Rows on main Settings Screen
+      expect(find.text('SETTINGS'), findsOneWidget);
+      expect(find.text('Profile & Account'), findsOneWidget);
       expect(find.text('Learning Preferences'), findsOneWidget);
-      expect(find.text('Daily Learning Time'), findsOneWidget);
-      expect(find.text('Learning Goal'), findsOneWidget);
-      expect(find.text('Experience Level'), findsOneWidget);
-      expect(find.text('Notifications'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Privacy'), findsOneWidget);
-      expect(find.text('Security'), findsOneWidget);
-      expect(find.text('Clear Local Data'), findsOneWidget);
-      expect(find.text('Help & FAQ'), findsOneWidget);
-      expect(find.text('About Cutebuddie'), findsOneWidget);
-      expect(find.text('Log Out'), findsOneWidget);
-      expect(find.text('Delete Account'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Learning & Progress'), findsOneWidget);
+      expect(find.text('Privacy & Security'), findsOneWidget);
+      expect(find.text('General'), findsOneWidget);
+      expect(find.text('Help & Support'), findsOneWidget);
+      expect(find.text('About'), findsOneWidget);
+      expect(find.text('ACCOUNT ACTIONS'), findsOneWidget);
+      expect(find.text('Logout'), findsOneWidget);
+
+      // Tap Profile & Account -> opens dedicated screen with its options
+      await tester.tap(find.text('Profile & Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile Picture'), findsOneWidget);
+      expect(find.text('Full Name'), findsOneWidget);
+      expect(find.text('Email Address'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsNothing);
+      expect(find.text('Change Password'), findsNothing);
+      expect(find.text('Account Information'), findsNothing);
     });
 
     testWidgets('SettingsScreen: Logout tap displays confirmation dialog with Cancel and Log Out', (tester) async {
@@ -177,8 +173,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.scrollUntilVisible(find.text('Log Out'), 100);
-      await tester.tap(find.text('Log Out'));
+      await tester.scrollUntilVisible(find.text('Logout'), 100);
+      await tester.tap(find.text('Logout'));
       await tester.pump(const Duration(milliseconds: 300));
 
       // Verify dialog appears
@@ -193,7 +189,7 @@ void main() {
       expect(find.text('Are you sure you want to log out?'), findsNothing);
     });
 
-    testWidgets('AppearanceScreen: Can select System, Light, and Dark mode', (tester) async {
+    testWidgets('AppearanceScreen: Can select Light and Dark mode only', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -202,7 +198,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('System Default'), findsOneWidget);
+      expect(find.text('System Default'), findsNothing);
       expect(find.text('Light Theme'), findsOneWidget);
       expect(find.text('Dark Theme'), findsOneWidget);
 
@@ -227,12 +223,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Learning Reminders'), findsOneWidget);
-      expect(find.text('Daily Study Reminder'), findsOneWidget);
+      expect(find.text('Daily Question Reminder'), findsOneWidget);
       expect(find.text('Roadmap Progress Updates'), findsOneWidget);
-      expect(find.text('Assessment Reminders'), findsOneWidget);
+      expect(find.text('Quiz Notifications'), findsOneWidget);
+      expect(find.text('Learning Streak Reminder'), findsOneWidget);
+      expect(find.text('Achievement Notifications'), findsOneWidget);
 
       final switches = find.byType(Switch);
-      expect(switches, findsNWidgets(4));
+      expect(switches, findsNWidgets(6));
 
       await tester.tap(switches.first);
       await tester.pump(const Duration(milliseconds: 300));

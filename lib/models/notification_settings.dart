@@ -4,6 +4,8 @@ class NotificationSettings {
   final String dailyReminderTime;
   final bool roadmapProgress;
   final bool assessmentReminders;
+  final bool learningStreakReminders;
+  final bool achievementNotifications;
 
   const NotificationSettings({
     this.learningReminders = true,
@@ -11,6 +13,8 @@ class NotificationSettings {
     this.dailyReminderTime = '09:00 AM',
     this.roadmapProgress = true,
     this.assessmentReminders = true,
+    this.learningStreakReminders = true,
+    this.achievementNotifications = true,
   });
 
   NotificationSettings copyWith({
@@ -19,6 +23,8 @@ class NotificationSettings {
     String? dailyReminderTime,
     bool? roadmapProgress,
     bool? assessmentReminders,
+    bool? learningStreakReminders,
+    bool? achievementNotifications,
   }) {
     return NotificationSettings(
       learningReminders: learningReminders ?? this.learningReminders,
@@ -26,6 +32,10 @@ class NotificationSettings {
       dailyReminderTime: dailyReminderTime ?? this.dailyReminderTime,
       roadmapProgress: roadmapProgress ?? this.roadmapProgress,
       assessmentReminders: assessmentReminders ?? this.assessmentReminders,
+      learningStreakReminders:
+          learningStreakReminders ?? this.learningStreakReminders,
+      achievementNotifications:
+          achievementNotifications ?? this.achievementNotifications,
     );
   }
 
@@ -36,6 +46,8 @@ class NotificationSettings {
       'dailyReminderTime': dailyReminderTime,
       'roadmapProgress': roadmapProgress,
       'assessmentReminders': assessmentReminders,
+      'learningStreakReminders': learningStreakReminders,
+      'achievementNotifications': achievementNotifications,
     };
   }
 
@@ -46,6 +58,10 @@ class NotificationSettings {
       dailyReminderTime: map['dailyReminderTime'] as String? ?? '09:00 AM',
       roadmapProgress: map['roadmapProgress'] as bool? ?? true,
       assessmentReminders: map['assessmentReminders'] as bool? ?? true,
+      learningStreakReminders:
+          map['learningStreakReminders'] as bool? ?? true,
+      achievementNotifications:
+          map['achievementNotifications'] as bool? ?? true,
     );
   }
 }

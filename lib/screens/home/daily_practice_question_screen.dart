@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/daily_practice_service.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 
@@ -21,14 +22,26 @@ class DailyPracticeQuestionScreen extends StatefulWidget {
 class _DailyPracticeQuestionScreenState
     extends State<DailyPracticeQuestionScreen> {
   late int _index;
-  int? _selectedOption;
-  DailyAttemptResult? _attemptResult;
+  final Map<int, int> _selectedOptions = {};
   bool _isSubmitting = false;
+  bool _showResults = false;
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialQuestionIndex;
+    final p = _practice;
+    if (p != null && p.questions.isNotEmpty) {
+      for (int i = 0; i < p.questions.length; i++) {
+        final sub = p.questions[i].submittedOptionIndex;
+        if (p.questions[i].attempted && sub != null) {
+          _selectedOptions[i] = sub;
+        }
+      }
+      if (p.attemptedCount >= p.totalCount) {
+        _showResults = true;
+      }
+    }
   }
 
   DailySubjectPractice? get _practice {
@@ -40,24 +53,54 @@ class _DailyPracticeQuestionScreenState
     return null;
   }
 
-  Future<void> _submit(DailyQuestionItem q) async {
-    if (_selectedOption == null || _isSubmitting) return;
+  Future<void> _submitQuiz(DailySubjectPractice practice) async {
+    if (_isSubmitting) return;
+
+    // Ensure every question has an answer
+    for (int i = 0; i < practice.questions.length; i++) {
+      final q = practice.questions[i];
+      if (!q.attempted && !_selectedOptions.containsKey(i)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Please answer Question ${i + 1} before submitting.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        setState(() => _index = i);
+        return;
+      }
+    }
+
     setState(() => _isSubmitting = true);
 
-    final result = await DailyPracticeService.instance.submitAnswer(
-      subjectTitle: widget.subjectTitle,
-      questionId: q.id,
-      selectedOptionIndex: _selectedOption!,
-    );
+    final unlockedBadges = <AchievementBadge>[];
+    for (int i = 0; i < practice.questions.length; i++) {
+      final q = practice.questions[i];
+      if (!q.attempted) {
+        final chosen = _selectedOptions[i]!;
+        final result = await DailyPracticeService.instance.submitAnswer(
+          subjectTitle: widget.subjectTitle,
+          questionId: q.id,
+          selectedOptionIndex: chosen,
+        );
+        unlockedBadges.addAll(result.newlyUnlockedBadges);
+      }
+    }
 
     if (!mounted) return;
     setState(() {
-      _attemptResult = result;
       _isSubmitting = false;
+      _showResults = true;
     });
 
-    if (result.newlyUnlockedBadges.isNotEmpty) {
-      final badge = result.newlyUnlockedBadges.first;
+    if (unlockedBadges.isNotEmpty) {
+      final badge = unlockedBadges.first;
+      NotificationService.instance.notify(
+        category: AppNotificationCategory.achievement,
+        title: 'Badge Unlocked: ${badge.title}',
+        body: badge.description,
+      );
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -97,7 +140,8 @@ class _DailyPracticeQuestionScreenState
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryText = theme.colorScheme.onSurface;
-    final secondaryText = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+    final secondaryText =
+        isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
     final cardBg = theme.cardColor;
     final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
 
@@ -105,22 +149,30 @@ class _DailyPracticeQuestionScreenState
     if (practice == null || practice.questions.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.subjectTitle)),
-        body: const Center(child: Text('No daily practice questions available.')),
+        body: const Center(child: Text('No daily quiz questions available.')),
+      );
+    }
+
+    if (_showResults) {
+      return _buildResultView(
+        context: context,
+        practice: practice,
+        primaryText: primaryText,
+        secondaryText: secondaryText,
+        cardBg: cardBg,
+        borderCol: borderCol,
       );
     }
 
     final safeIdx = _index.clamp(0, practice.questions.length - 1);
     final q = practice.questions[safeIdx];
-    final hasSubmitted = _attemptResult != null || q.attempted;
-    final chosenIndex = _attemptResult != null
-        ? _selectedOption
-        : q.submittedOptionIndex;
-    final isCorrect = _attemptResult?.isCorrect ?? q.isCorrect ?? false;
+    final currentSelection = _selectedOptions[safeIdx];
+    final isLast = safeIdx == practice.questions.length - 1;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('${practice.subjectTitle} · Daily Practice'),
+        title: Text('${practice.subjectTitle} · Daily Quiz'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 14),
@@ -144,47 +196,26 @@ class _DailyPracticeQuestionScreenState
               LinearProgressIndicator(
                 value: (safeIdx + 1) / practice.questions.length,
                 minHeight: 4,
-                backgroundColor: isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
+                backgroundColor:
+                    isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
                 valueColor: AlwaysStoppedAnimation<Color>(primaryText),
               ),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0.04, 0),
-                        end: Offset.zero,
-                      ).animate(anim),
-                      child: child,
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    key: ValueKey<int>(safeIdx),
-                    padding: const EdgeInsets.all(20),
+                child: SingleChildScrollView(
+                  key: ValueKey<int>(safeIdx),
+                  padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _BadgeChip(
-                            label: q.topic,
-                            bg: cardBg,
-                            border: borderCol,
-                            textColor: primaryText,
-                          ),
-                          _BadgeChip(
-                            label: q.difficulty,
-                            bg: cardBg,
-                            border: borderCol,
-                            textColor: secondaryText,
-                          ),
-                        ],
+                      Text(
+                        'Question ${safeIdx + 1} of ${practice.questions.length}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: secondaryText,
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
                       Text(
                         q.question,
                         style: TextStyle(
@@ -194,70 +225,20 @@ class _DailyPracticeQuestionScreenState
                           height: 1.4,
                         ),
                       ),
-                      if (q.example != null && q.example!.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: borderCol),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                q.example!,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: primaryText,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              if (q.constraint != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  q.constraint!,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: secondaryText,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 20),
                       ...List.generate(q.options.length, (i) {
-                        final isSelected = hasSubmitted
-                            ? chosenIndex == i
-                            : _selectedOption == i;
-                        final isRightOption = i == q.correctOptionIndex;
-
-                        Color optBorder = borderCol;
-                        Color optBg = cardBg;
-                        if (hasSubmitted) {
-                          if (isRightOption) {
-                            optBorder = const Color(0xFF16A34A);
-                            optBg = const Color(0xFF16A34A).withValues(alpha: 0.10);
-                          } else if (isSelected && !isRightOption) {
-                            optBorder = Colors.redAccent;
-                            optBg = Colors.redAccent.withValues(alpha: 0.08);
-                          }
-                        } else if (isSelected) {
-                          optBorder = primaryText;
-                          optBg = isDark ? AppTheme.inputFillDark : AppTheme.inputFill;
-                        }
+                        final isSelected = currentSelection == i;
+                        final optBorder = isSelected ? primaryText : borderCol;
+                        final optBg = isSelected
+                            ? (isDark
+                                ? AppTheme.inputFillDark
+                                : AppTheme.inputFill)
+                            : cardBg;
 
                         return GestureDetector(
-                          onTap: hasSubmitted
-                              ? null
-                              : () => setState(() => _selectedOption = i),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOut,
+                          onTap: () =>
+                              setState(() => _selectedOptions[safeIdx] = i),
+                          child: Container(
                             width: double.infinity,
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.symmetric(
@@ -269,9 +250,7 @@ class _DailyPracticeQuestionScreenState
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: optBorder,
-                                width: isSelected || (hasSubmitted && isRightOption)
-                                    ? 1.6
-                                    : 1,
+                                width: isSelected ? 1.6 : 1,
                               ),
                             ),
                             child: Row(
@@ -293,7 +272,9 @@ class _DailyPracticeQuestionScreenState
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: isSelected
-                                          ? (isDark ? AppTheme.matchaBrew : Colors.white)
+                                          ? (isDark
+                                              ? AppTheme.matchaBrew
+                                              : Colors.white)
                                           : primaryText,
                                     ),
                                   ),
@@ -314,58 +295,11 @@ class _DailyPracticeQuestionScreenState
                           ),
                         );
                       }),
-                      if (hasSubmitted) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isCorrect
-                                ? const Color(0xFF16A34A).withValues(alpha: 0.10)
-                                : Colors.redAccent.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isCorrect
-                                  ? const Color(0xFF16A34A)
-                                  : Colors.redAccent,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isCorrect
-                                    ? 'Correct! Attempt recorded.'
-                                    : 'Incorrect — Attempt recorded. Correct answer: ${String.fromCharCode(65 + q.correctOptionIndex)}',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13.5,
-                                  color: isCorrect
-                                      ? const Color(0xFF15803D)
-                                      : Colors.redAccent,
-                                ),
-                              ),
-                              if (q.explanation.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  q.explanation,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: primaryText,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ),
-            ),
-            Container(
+              Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 decoration: BoxDecoration(
                   color: cardBg,
@@ -377,43 +311,26 @@ class _DailyPracticeQuestionScreenState
                       Padding(
                         padding: const EdgeInsets.only(right: 10),
                         child: OutlinedButton(
-                          onPressed: () {
-                            setState(() {
-                              _index = safeIdx - 1;
-                              _selectedOption = null;
-                              _attemptResult = null;
-                            });
-                          },
+                          onPressed: () => setState(() => _index = safeIdx - 1),
                           child: const Text('Prev'),
                         ),
                       ),
                     Expanded(
-                      child: hasSubmitted
+                      child: isLast
                           ? ElevatedButton(
-                              onPressed: () {
-                                if (safeIdx < practice.questions.length - 1) {
-                                  setState(() {
-                                    _index = safeIdx + 1;
-                                    _selectedOption = null;
-                                    _attemptResult = null;
-                                  });
-                                } else {
-                                  Navigator.of(context).pop();
-                                }
-                              },
+                              onPressed:
+                                  currentSelection == null || _isSubmitting
+                                      ? null
+                                      : () => _submitQuiz(practice),
                               child: Text(
-                                safeIdx < practice.questions.length - 1
-                                    ? 'Next Question →'
-                                    : 'Finish Practice',
+                                _isSubmitting ? 'Submitting...' : 'Submit Quiz',
                               ),
                             )
                           : ElevatedButton(
-                              onPressed: _selectedOption == null || _isSubmitting
+                              onPressed: currentSelection == null
                                   ? null
-                                  : () => _submit(q),
-                              child: Text(
-                                _isSubmitting ? 'Submitting...' : 'Submit Answer',
-                              ),
+                                  : () => setState(() => _index = safeIdx + 1),
+                              child: const Text('Next →'),
                             ),
                     ),
                   ],
@@ -425,39 +342,151 @@ class _DailyPracticeQuestionScreenState
       ),
     );
   }
-}
 
-class _BadgeChip extends StatelessWidget {
-  final String label;
-  final Color bg;
-  final Color border;
-  final Color textColor;
+  Widget _buildResultView({
+    required BuildContext context,
+    required DailySubjectPractice practice,
+    required Color primaryText,
+    required Color secondaryText,
+    required Color cardBg,
+    required Color borderCol,
+  }) {
+    final questions = practice.questions;
+    int correctCount = 0;
+    for (int i = 0; i < questions.length; i++) {
+      final q = questions[i];
+      final chosen = q.submittedOptionIndex ?? _selectedOptions[i];
+      if (chosen == q.correctOptionIndex) {
+        correctCount++;
+      }
+    }
+    final pct = questions.isEmpty
+        ? 0
+        : ((correctCount / questions.length) * 100).round();
 
-  const _BadgeChip({
-    required this.label,
-    required this.bg,
-    required this.border,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: border),
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text('${practice.subjectTitle} · Result'),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: textColor,
+      body: AmbientBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderCol),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            '$correctCount / ${questions.length} Correct',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: primaryText,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Score: $pct%',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.matchaBrew,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...List.generate(questions.length, (i) {
+                      final q = questions[i];
+                      final chosen =
+                          q.submittedOptionIndex ?? _selectedOptions[i];
+                      final isRight = chosen == q.correctOptionIndex;
+                      final chosenText =
+                          (chosen != null && chosen < q.options.length)
+                              ? '${String.fromCharCode(65 + chosen)}) ${q.options[chosen]}'
+                              : 'Not answered';
+                      final correctText = q.correctOptionIndex < q.options.length
+                          ? '${String.fromCharCode(65 + q.correctOptionIndex)}) ${q.options[q.correctOptionIndex]}'
+                          : '';
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isRight
+                                ? const Color(0xFF16A34A)
+                                : Colors.redAccent,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${i + 1}. ${q.question}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: primaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Your Answer: $chosenText',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isRight
+                                    ? const Color(0xFF16A34A)
+                                    : Colors.redAccent,
+                              ),
+                            ),
+                            if (!isRight) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Correct Answer: $correctText',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: primaryText,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  border: Border(top: BorderSide(color: borderCol)),
+                ),
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-

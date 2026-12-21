@@ -55,8 +55,9 @@ class DailyQuestionsHubScreen extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = theme.cardColor;
     final primaryText = theme.colorScheme.onSurface;
-    final secondaryText =
-        isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+    final secondaryText = isDark
+        ? AppTheme.textSecondaryDark
+        : AppTheme.textSecondary;
     final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
 
     return Scaffold(
@@ -84,8 +85,8 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                   CourseTrackingService.instance.enrolledCoursesNotifier.value;
               final practices = enrolledCourses.isNotEmpty
                   ? enrolledCourses
-                      .map((c) => dp.ensurePracticeForCourse(c))
-                      .toList()
+                        .map((c) => dp.ensurePracticeForCourse(c))
+                        .toList()
                   : dp.subjectPractices;
               final badges = dp.earnedBadges;
 
@@ -161,7 +162,10 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                         ),
                         child: Text(
                           'No enrolled subjects yet. Explore subjects to begin.',
-                          style: TextStyle(fontSize: 13.5, color: secondaryText),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: secondaryText,
+                          ),
                         ),
                       )
                     else
@@ -265,8 +269,8 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                           : AppTheme.inputFill,
                                       valueColor:
                                           const AlwaysStoppedAnimation<Color>(
-                                        Color(0xFF16A34A),
-                                      ),
+                                            Color(0xFF16A34A),
+                                          ),
                                     ),
                                   );
                                 },
@@ -281,7 +285,8 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                       Icon(
                                         q.attempted
                                             ? Icons.check_circle_rounded
-                                            : Icons.radio_button_unchecked_rounded,
+                                            : Icons
+                                                  .radio_button_unchecked_rounded,
                                         size: 15,
                                         color: q.attempted
                                             ? const Color(0xFF16A34A)
@@ -302,17 +307,47 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                               const SizedBox(height: 12),
                               SizedBox(
                                 width: double.infinity,
-                                height: 44,
                                 child: ElevatedButton(
-                                  onPressed: subj.attemptedCount >= subj.totalCount
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                      horizontal: 20,
+                                    ),
+                                    backgroundColor: isDark
+                                        ? AppTheme.matchaDarkAccent
+                                        : AppTheme.matchaBrew,
+                                    foregroundColor: isDark
+                                        ? AppTheme.backgroundDark
+                                        : Colors.white,
+                                    disabledBackgroundColor: isDark
+                                        ? AppTheme.inputFillDark
+                                        : AppTheme.inputFill,
+                                    disabledForegroundColor: isDark
+                                        ? AppTheme.textSecondaryDark
+                                        : AppTheme.textSecondary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed:
+                                      subj.attemptedCount >= subj.totalCount
                                       ? null
                                       : () {
+                                          final firstOpen = subj.questions
+                                              .indexWhere(
+                                                (item) => !item.attempted,
+                                              );
                                           Navigator.of(context).push(
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   DailyPracticeQuestionScreen(
-                                                subjectTitle: subj.subjectTitle,
-                                              ),
+                                                    subjectTitle:
+                                                        subj.subjectTitle,
+                                                    initialQuestionIndex:
+                                                        firstOpen < 0
+                                                        ? 0
+                                                        : firstOpen,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -321,7 +356,7 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                         ? 'Completed Today ✓'
                                         : 'Start Quiz',
                                     style: const TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 14.5,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -355,13 +390,15 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                           const SizedBox(height: 10),
                           Row(
                             children: [7, 15, 30].map((days) {
-                              final unlocked =
-                                  badges.any((b) => b.milestoneDays == days);
+                              final unlocked = badges.any(
+                                (b) => b.milestoneDays == days,
+                              );
                               return Expanded(
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 260),
-                                  margin:
-                                      EdgeInsets.only(right: days == 30 ? 0 : 8),
+                                  margin: EdgeInsets.only(
+                                    right: days == 30 ? 0 : 8,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
                                     horizontal: 6,
@@ -370,8 +407,8 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                     color: unlocked
                                         ? primaryText
                                         : (isDark
-                                            ? AppTheme.inputFillDark
-                                            : AppTheme.inputFill),
+                                              ? AppTheme.inputFillDark
+                                              : AppTheme.inputFill),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: borderCol),
                                   ),
@@ -394,8 +431,8 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                           fontWeight: FontWeight.bold,
                                           color: unlocked
                                               ? (isDark
-                                                  ? AppTheme.matchaBrew
-                                                  : Colors.white)
+                                                    ? AppTheme.backgroundDark
+                                                    : Colors.white)
                                               : primaryText,
                                         ),
                                       ),
@@ -454,4 +491,3 @@ class _HubStat extends StatelessWidget {
     );
   }
 }
-

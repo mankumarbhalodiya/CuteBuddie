@@ -23,7 +23,7 @@ class LocalSessionService {
   String? _username;
   String? _email;
   String? _authToken;
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
   String _language = 'English';
   String? _apiBaseUrl;
   String _userRole = 'Student';
@@ -68,10 +68,11 @@ class LocalSessionService {
 
       final themeName = prefs.getString(_kThemeMode);
       if (themeName != null) {
-        _themeMode = ThemeMode.values.firstWhere(
+        final parsed = ThemeMode.values.firstWhere(
           (m) => m.name == themeName,
-          orElse: () => ThemeMode.system,
+          orElse: () => ThemeMode.light,
         );
+        _themeMode = parsed == ThemeMode.system ? ThemeMode.light : parsed;
       }
     } catch (e) {
       debugPrint('[LocalSessionService] init skipped: $e');
@@ -158,7 +159,7 @@ class LocalSessionService {
     _username = null;
     _email = null;
     _authToken = null;
-    _themeMode = ThemeMode.system;
+    _themeMode = ThemeMode.light;
     _language = 'English';
     _userRole = 'Student';
     _interestedDomain = 'Software & Web';

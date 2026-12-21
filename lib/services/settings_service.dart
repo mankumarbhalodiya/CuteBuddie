@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/learning_preferences.dart';
 import '../models/notification_settings.dart';
 import '../models/user_profile.dart';
@@ -7,7 +8,9 @@ import '../repositories/settings_repository.dart';
 import 'api_service.dart';
 import 'assessment_service.dart';
 import 'course_tracking_service.dart';
+import 'daily_practice_service.dart';
 import 'local_session_service.dart';
+import 'notification_service.dart';
 
 class SettingsService {
   SettingsService._internal() {
@@ -16,9 +19,11 @@ class SettingsService {
     _notificationsNotifier = ValueNotifier<NotificationSettings>(_repository.notificationSettings);
     _themeModeNotifier = ValueNotifier<ThemeMode>(_repository.themeMode);
     _languageNotifier = ValueNotifier<String>(_repository.language);
+    _fontScaleNotifier = ValueNotifier<double>(1.0);
   }
 
   static final SettingsService instance = SettingsService._internal();
+  static const String _fontScaleKey = 'cutebuddie_font_scale';
   final SettingsRepository _repository = SettingsRepository.instance;
 
   late final ValueNotifier<UserProfile> _profileNotifier;
@@ -26,18 +31,21 @@ class SettingsService {
   late final ValueNotifier<NotificationSettings> _notificationsNotifier;
   late final ValueNotifier<ThemeMode> _themeModeNotifier;
   late final ValueNotifier<String> _languageNotifier;
+  late final ValueNotifier<double> _fontScaleNotifier;
 
   ValueNotifier<UserProfile> get profileNotifier => _profileNotifier;
   ValueNotifier<LearningPreferences> get preferencesNotifier => _preferencesNotifier;
   ValueNotifier<NotificationSettings> get notificationsNotifier => _notificationsNotifier;
   ValueNotifier<ThemeMode> get themeModeNotifier => _themeModeNotifier;
   ValueNotifier<String> get languageNotifier => _languageNotifier;
+  ValueNotifier<double> get fontScaleNotifier => _fontScaleNotifier;
 
   UserProfile get userProfile => _profileNotifier.value;
   LearningPreferences get learningPreferences => _preferencesNotifier.value;
   NotificationSettings get notificationSettings => _notificationsNotifier.value;
   ThemeMode get themeMode => _themeModeNotifier.value;
   String get language => _languageNotifier.value;
+  double get fontScale => _fontScaleNotifier.value;
 
   /// Restores last saved userId, themeMode, and language from phone storage
   Future<void> loadLocalCache() async {
@@ -55,6 +63,14 @@ class SettingsService {
 
     _repository.updateLanguage(session.language);
     _languageNotifier.value = session.language;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedScale = prefs.getDouble(_fontScaleKey);
+      if (savedScale != null && savedScale >= 0.85 && savedScale <= 1.25) {
+        _fontScaleNotifier.value = savedScale;
+      }
+    } catch (_) {}
 
     if (session.isLoggedIn && session.email != null) {
       final updated = _repository.userProfile.copyWith(
@@ -77,10 +93,11 @@ class SettingsService {
     final settings = await ApiService.instance.fetchUserSettings(uid);
     if (settings != null) {
       if (settings['themeMode'] != null) {
-        final mode = ThemeMode.values.firstWhere(
+        final parsed = ThemeMode.values.firstWhere(
           (m) => m.name == settings['themeMode'],
-          orElse: () => ThemeMode.system,
+          orElse: () => ThemeMode.light,
         );
+        final mode = parsed == ThemeMode.system ? ThemeMode.light : parsed;
         _repository.updateThemeMode(mode);
         _themeModeNotifier.value = mode;
         LocalSessionService.instance.saveThemeMode(mode);
@@ -104,6 +121,7 @@ class SettingsService {
         );
         _repository.updateNotificationSettings(notifs);
         _notificationsNotifier.value = notifs;
+        NotificationService.instance.syncScheduledReminders();
       }
       final remoteRole = settings['userRole'] as String?;
       final remoteDomain = settings['interestedDomain'] as String?;
@@ -157,13 +175,67 @@ class SettingsService {
     _repository.updateNotificationSettings(newSettings);
     _notificationsNotifier.value = newSettings;
     ApiService.instance.updateUserSettings(notificationSettings: newSettings);
+    NotificationService.instance.syncScheduledReminders();
   }
 
   void setThemeMode(ThemeMode mode) {
-    _repository.updateThemeMode(mode);
-    _themeModeNotifier.value = mode;
-    LocalSessionService.instance.saveThemeMode(mode);
-    ApiService.instance.updateUserSettings(themeMode: mode.name);
+    final normalized = mode == ThemeMode.system ? ThemeMode.light : mode;
+    _repository.updateThemeMode(normalized);
+    _themeModeNotifier.value = normalized;
+    LocalSessionService.instance.saveThemeMode(normalized);
+    ApiService.instance.updateUserSettings(themeMode: normalized.name);
+  }
+
+  /// Auto-calculates Learning Level (Beginner / Intermediate / Advanced) from
+  /// quiz scores, roadmap milestone progress, and daily practice performance.
+  String calculateLearningLevel() {
+    final courses = CourseTrackingService.instance.enrolledCourses;
+    final assessments = AssessmentService.instance.history;
+    final dailyQuestions = DailyPracticeService.instance.subjectPractices
+        .expand((s) => s.questions)
+        .toList();
+
+    final quizScores = <double>[
+      ...courses.where((c) => c.quizScore != null).map((c) => c.quizScore!.toDouble()),
+      ...assessments.map((a) => a.percentage),
+    ];
+    final avgQuiz = quizScores.isEmpty
+        ? 0.0
+        : quizScores.reduce((a, b) => a + b) / quizScores.length;
+
+    final avgProgress = courses.isEmpty
+        ? 0.0
+        : (courses.map((c) => c.progressPercentage).reduce((a, b) => a + b) /
+                courses.length) *
+            100.0;
+
+    final answeredDaily = dailyQuestions.where((q) => q.attempted).toList();
+    final dailyAccuracy = answeredDaily.isEmpty
+        ? 0.0
+        : (answeredDaily.where((q) => q.isCorrect == true).length /
+                answeredDaily.length) *
+            100.0;
+
+    final compositeScore = (avgQuiz * 0.5) + (avgProgress * 0.3) + (dailyAccuracy * 0.2);
+
+    if (quizScores.isEmpty && courses.isEmpty && answeredDaily.isEmpty) {
+      return 'Beginner';
+    }
+    if (compositeScore >= 75.0 && (courses.any((c) => c.progressPercentage >= 0.5) || avgQuiz >= 80.0)) {
+      return 'Advanced';
+    }
+    if (compositeScore >= 40.0 || avgQuiz >= 50.0 || answeredDaily.length >= 3) {
+      return 'Intermediate';
+    }
+    return 'Beginner';
+  }
+
+  void recalculateLearningLevel() {
+    final level = calculateLearningLevel();
+    final current = _preferencesNotifier.value;
+    if (current.experienceLevel != level) {
+      updateLearningPreferences(current.copyWith(experienceLevel: level));
+    }
   }
 
   void setLanguage(String lang) {
@@ -171,6 +243,28 @@ class SettingsService {
     _languageNotifier.value = lang;
     LocalSessionService.instance.saveLanguage(lang);
     ApiService.instance.updateUserSettings(language: lang);
+  }
+
+  Future<void> setFontScale(double scale) async {
+    _fontScaleNotifier.value = scale;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_fontScaleKey, scale);
+    } catch (_) {}
+  }
+
+  /// Clears temporary local caches and updates the database cache state.
+  Future<bool> clearTemporaryCache() async {
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (_) {}
+    try {
+      AssessmentService.instance.clearHistory();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('quiz_pdf_reports_v1');
+    } catch (_) {}
+    return await ApiService.instance.clearServerCache();
   }
 
   void deleteLocalAccountData() {

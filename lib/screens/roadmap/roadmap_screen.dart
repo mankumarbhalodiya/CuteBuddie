@@ -54,44 +54,52 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   // Top Summary Stats Bar
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderLight),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.matchaBrew.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                    child: Builder(
+                      builder: (context) {
+                        final theme = Theme.of(context);
+                        final isDark = theme.brightness == Brightness.dark;
+                        final borderCol =
+                            isDark ? AppTheme.borderDark : AppTheme.borderLight;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: theme.cardColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: borderCol),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.matchaBrew.withValues(alpha: 0.04),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          _buildStatItem(
-                            icon: Icons.alt_route_rounded,
-                            iconColor: AppTheme.matchaBrew,
-                            label: 'Enrolled',
-                            value: '$totalEnrolled Courses',
+                          child: Row(
+                            children: [
+                              _buildStatItem(
+                                icon: Icons.alt_route_rounded,
+                                iconColor: AppTheme.matchaBrew,
+                                label: 'Enrolled',
+                                value: '$totalEnrolled Courses',
+                              ),
+                              Container(width: 1, height: 36, color: borderCol),
+                              _buildStatItem(
+                                icon: Icons.check_circle_outline_rounded,
+                                iconColor: Colors.teal,
+                                label: 'Milestones',
+                                value: '$totalCompletedMilestones Done',
+                              ),
+                              Container(width: 1, height: 36, color: borderCol),
+                              _buildStatItem(
+                                icon: Icons.military_tech_rounded,
+                                iconColor: AppTheme.almond,
+                                label: 'Avg Quiz',
+                                value: avgQuizScore > 0 ? '$avgQuizScore%' : '--',
+                              ),
+                            ],
                           ),
-                          Container(width: 1, height: 36, color: AppTheme.borderLight),
-                          _buildStatItem(
-                            icon: Icons.check_circle_outline_rounded,
-                            iconColor: Colors.teal,
-                            label: 'Milestones',
-                            value: '$totalCompletedMilestones Done',
-                          ),
-                          Container(width: 1, height: 36, color: AppTheme.borderLight),
-                          _buildStatItem(
-                            icon: Icons.military_tech_rounded,
-                            iconColor: AppTheme.almond,
-                            label: 'Avg Quiz',
-                            value: avgQuizScore > 0 ? '$avgQuizScore%' : '--',
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
 
@@ -114,6 +122,8 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     required String label,
     required String value,
   }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Expanded(
       child: Column(
         children: [
@@ -124,10 +134,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               const SizedBox(width: 4),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ],
@@ -135,9 +145,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: AppTheme.textMuted,
+              color: isDark ? AppTheme.textSecondaryDark : AppTheme.textMuted,
             ),
           ),
         ],
@@ -172,12 +182,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'No Enrolled Languages Yet',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
@@ -222,13 +232,17 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
       itemBuilder: (context, index) {
         final course = enrolledCourses[index];
 
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: AppTheme.white,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: course.isActive ? AppTheme.matchaBrew : AppTheme.borderLight,
+              color: course.isActive
+                  ? AppTheme.matchaBrew
+                  : (isDark ? AppTheme.borderDark : AppTheme.borderLight),
               width: course.isActive ? 1.5 : 1.0,
             ),
             boxShadow: [
@@ -274,10 +288,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                           course.languageName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                       ),

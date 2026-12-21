@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 
@@ -10,73 +11,114 @@ class SecurityScreen extends StatelessWidget {
     final newPassController = TextEditingController();
     final confirmPassController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    String? errorMessage;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppTheme.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text(
-            'Change Password',
-            style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
-          ),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: currentPassController,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Current Password'),
-                    validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: newPassController,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'New Password'),
-                    validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: confirmPassController,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Confirm Password'),
-                    validator: (v) {
-                      if (v != newPassController.text) return 'Passwords do not match';
-                      return null;
-                    },
-                  ),
-                ],
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: Theme.of(context).cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text(
+                'Change Password',
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.pop(dialogContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Password updated successfully'),
-                      backgroundColor: AppTheme.matchaBrew,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.matchaBrew),
-              child: const Text('Update'),
-            ),
-          ],
+              content: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (errorMessage != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            errorMessage!,
+                            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                      TextFormField(
+                        controller: currentPassController,
+                        obscureText: true,
+                        decoration: const InputDecoration(labelText: 'Current Password'),
+                        validator: (v) => (v == null || v.isEmpty) ? 'Enter current password' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: newPassController,
+                        obscureText: true,
+                        decoration: const InputDecoration(labelText: 'New Password'),
+                        validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: confirmPassController,
+                        obscureText: true,
+                        decoration: const InputDecoration(labelText: 'Confirm Password'),
+                        validator: (v) {
+                          if (v != newPassController.text) return 'Passwords do not match';
+                          return null;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
+                ),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!(formKey.currentState?.validate() ?? false)) return;
+                          setDialogState(() {
+                            saving = true;
+                            errorMessage = null;
+                          });
+                          final res = await ApiService.instance.changePassword(
+                            currentPassword: currentPassController.text,
+                            newPassword: newPassController.text,
+                          );
+                          if (!ctx.mounted) return;
+                          if (res['success'] == true) {
+                            Navigator.pop(dialogContext);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res['message'] ?? 'Password updated in database'),
+                                  backgroundColor: AppTheme.matchaBrew,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              );
+                            }
+                          } else {
+                            setDialogState(() {
+                              saving = false;
+                              errorMessage = res['error'] as String? ?? 'Could not update password.';
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.matchaBrew),
+                  child: Text(saving ? 'Updating...' : 'Update'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -85,7 +127,7 @@ class SecurityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Password & Security'),
         centerTitle: true,
@@ -110,16 +152,9 @@ class SecurityScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.matchaBrew),
                       title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: const Text('Update your local account password', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      subtitle: const Text('Verify current password & update in database', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                       onTap: () => _showChangePasswordDialog(context),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.borderLight),
-                    const ListTile(
-                      leading: Icon(Icons.fingerprint_rounded, color: AppTheme.matchaBrew),
-                      title: Text('Biometric Authentication', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: Text('Fingerprint & Face Unlock integration ready', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                      trailing: Icon(Icons.info_outline_rounded, color: AppTheme.textMuted, size: 18),
                     ),
                   ],
                 ),
@@ -141,7 +176,7 @@ class SecurityScreen extends StatelessWidget {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Cutebuddie currently runs in device-isolated mode. Full cloud two-factor authentication (2FA) and multi-session revocation will be activated with the upcoming backend release.',
+                        'Your current password is verified against the database before any password update is saved.',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.45),
                       ),
                     ),
