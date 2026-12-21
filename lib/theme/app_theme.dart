@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Classic Black & White Brand Palette
+  // Hybrid Palette: Classic Black & White Base + Matcha Green Accent
   static const Color almond = Color(0xFFE4E4E7);
-  static const Color matchaBrew = Color(0xFF111111);
+  static const Color matchaBrew = Color(0xFF2D5A27);
+  static const Color matchaDarkAccent = Color(0xFF5FB856);
   static const Color white = Color(0xFFFFFFFF);
 
   // Complementary Monochrome Tones for Classic Look
@@ -68,8 +69,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: textPrimaryDark,
-          foregroundColor: matchaBrew,
+          backgroundColor: matchaBrew,
+          foregroundColor: white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(
@@ -125,10 +126,10 @@ class AppTheme {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: backgroundDark,
       colorScheme: const ColorScheme.dark(
-        primary: textPrimaryDark,
+        primary: matchaDarkAccent,
         secondary: almond,
         surface: cardDark,
-        onPrimary: matchaBrew,
+        onPrimary: backgroundDark,
         onSecondary: textPrimaryDark,
         onSurface: textPrimaryDark,
       ),
@@ -147,8 +148,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: textPrimaryDark,
-          foregroundColor: matchaBrew,
+          backgroundColor: matchaDarkAccent,
+          foregroundColor: backgroundDark,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(
@@ -175,7 +176,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: almond, width: 1.8),
+          borderSide: const BorderSide(color: matchaDarkAccent, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

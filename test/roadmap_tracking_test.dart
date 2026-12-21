@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:roadmap/models/skill_data.dart';
+import 'package:roadmap/models/subject_roadmap_data.dart';
 import 'package:roadmap/screens/roadmap/roadmap_screen.dart';
 import 'package:roadmap/services/course_tracking_service.dart';
 import 'package:roadmap/theme/app_theme.dart';
@@ -93,34 +95,38 @@ void main() {
       expect(find.text('Milestones'), findsOneWidget);
       expect(find.text('Avg Quiz'), findsOneWidget);
 
-      // Verify language name is visible on one line
+      // Verify language name and Details button are visible on one line
       expect(find.text('Dart & Flutter'), findsOneWidget);
+      expect(find.text('Details'), findsWidgets);
 
-      // Verify Line 1 (Full Progress) and Line 2 (Quiz Marks) are visible when expanded!
-      expect(find.textContaining('Full Progress:'), findsWidgets);
-      expect(find.textContaining('Quiz Marks:'), findsWidgets);
-
-      // Test click to collapse
+      // Tap the enrolled course row to open SubjectRoadmapDetailScreen
       final flutterRow = find.text('Dart & Flutter').first;
       await tester.tap(flutterRow);
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
-      // Test click to expand again
-      await tester.tap(flutterRow);
-      await tester.pump(const Duration(milliseconds: 300));
+      // Verify SubjectRoadmapDetailScreen opens with modules & step-by-step topics
+      expect(find.text('Roadmap Milestones'), findsOneWidget);
+      expect(find.textContaining('Overall Progress:'), findsOneWidget);
+      expect(find.textContaining('Module 1:'), findsWidgets);
+    });
+  });
 
-      // Verify Line 1 and Line 2 are visible again
-      expect(find.textContaining('Full Progress:'), findsWidgets);
-      expect(find.textContaining('Quiz Marks:'), findsWidgets);
-
-      // Verify milestone checklist is present
-      expect(find.text('Roadmap Milestones'), findsWidgets);
-      expect(find.textContaining('Phase 1:'), findsWidgets);
-
-      // Test toggling milestone completion
-      final milestoneTile = find.textContaining('Phase 1:').first;
-      await tester.tap(milestoneTile);
-      await tester.pump(const Duration(milliseconds: 300));
+  group('All 8 Domains & 99 Subjects Roadmap Coverage', () {
+    test('Every subject in all 8 domains has a non-null roadmap with modules and topics', () {
+      expect(SkillRepository.categories.length, 8);
+      final missing = <String>[];
+      int totalSubjects = 0;
+      for (final cat in SkillRepository.categories) {
+        for (final skill in cat.skills) {
+          totalSubjects++;
+          final spec = SubjectRoadmapRepository.getForSubject(skill.title);
+          if (spec == null || spec.phases.isEmpty) {
+            missing.add('${cat.title} -> ${skill.title}');
+          }
+        }
+      }
+      expect(totalSubjects, 99);
+      expect(missing, isEmpty, reason: 'Missing roadmaps: $missing');
     });
   });
 }

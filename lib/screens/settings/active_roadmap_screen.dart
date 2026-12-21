@@ -5,7 +5,6 @@ import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/language_resources_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
 
 class ActiveRoadmapScreen extends StatelessWidget {
@@ -285,26 +284,6 @@ class ActiveRoadmapScreen extends StatelessWidget {
                             },
                             icon: const Icon(Icons.alt_route_rounded, size: 16),
                             label: const Text('View Roadmap'),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppTheme.matchaBrew),
-                              foregroundColor: AppTheme.matchaBrew,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => LanguageResourcesScreen(initialLanguage: course.languageName),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.menu_book_rounded, size: 16),
-                            label: const Text('Resources'),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: AppTheme.matchaBrew),
                               foregroundColor: AppTheme.matchaBrew,

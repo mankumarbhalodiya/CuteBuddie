@@ -7,7 +7,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../assessment/assessment_result_screen.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/language_resources_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
 
 class MySkillsScreen extends StatelessWidget {
@@ -242,7 +241,7 @@ class MySkillsScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            if (latestAssessment != null) ...[
+                            if (latestAssessment != null)
                               Expanded(
                                 child: OutlinedButton.icon(
                                   onPressed: () {
@@ -262,27 +261,6 @@ class MySkillsScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                            ],
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => LanguageResourcesScreen(initialLanguage: course.languageName),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.menu_book_rounded, size: 15),
-                                label: const Text('Resources'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.matchaBrew,
-                                  foregroundColor: AppTheme.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ],

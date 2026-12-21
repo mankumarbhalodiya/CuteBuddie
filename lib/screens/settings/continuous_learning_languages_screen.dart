@@ -5,7 +5,6 @@ import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/language_resources_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
 
 class ContinuousLearningLanguagesScreen extends StatelessWidget {
@@ -277,27 +276,19 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => LanguageResourcesScreen(initialLanguage: course.languageName),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.menu_book_rounded, size: 16),
-                                label: const Text('Resources'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.matchaBrew,
-                                  foregroundColor: AppTheme.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                ),
-                              ),
-                            ),
                           ],
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _showUnenrollDialog(context, course),
+                            icon: const Icon(Icons.delete_outline, size: 15, color: Colors.redAccent),
+                            label: const Text(
+                              'Unenroll Course',
+                              style: TextStyle(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -307,6 +298,38 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  void _showUnenrollDialog(BuildContext context, EnrolledCourse course) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Unenroll from Course?'),
+        content: Text(
+          'Are you sure you want to unenroll from ${course.title}? Your completed milestone progress will be reset.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              CourseTrackingService.instance.unenroll(course.title);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Unenrolled from ${course.title}'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Unenroll'),
+          ),
+        ],
       ),
     );
   }

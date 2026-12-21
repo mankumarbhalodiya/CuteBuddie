@@ -45,6 +45,7 @@ class EnrolledCourse {
   final DateTime enrolledAt;
   final List<RoadmapPhase> phases;
   final Set<int> completedPhaseIndices;
+  final Set<String> completedTopicKeys;
   final int? quizScore; // percentage (0-100)
   final int? quizEarnedPoints;
   final int? quizTotalPoints;
@@ -63,6 +64,7 @@ class EnrolledCourse {
     required this.enrolledAt,
     required this.phases,
     this.completedPhaseIndices = const {},
+    this.completedTopicKeys = const {},
     this.quizScore,
     this.quizEarnedPoints,
     this.quizTotalPoints,
@@ -74,6 +76,39 @@ class EnrolledCourse {
   int get totalPhases => phases.length;
 
   int get completedPhasesCount => completedPhaseIndices.length;
+
+  int get totalTopicsCount =>
+      phases.fold<int>(0, (sum, p) => sum + p.topics.length);
+
+  bool isTopicCompleted(int phaseIndex, int topicIndex) {
+    return completedPhaseIndices.contains(phaseIndex) ||
+        completedTopicKeys.contains('$phaseIndex:$topicIndex');
+  }
+
+  int completedTopicsInPhase(int phaseIndex) {
+    if (phaseIndex < 0 || phaseIndex >= phases.length) return 0;
+    final topics = phases[phaseIndex].topics;
+    if (completedPhaseIndices.contains(phaseIndex)) return topics.length;
+    int count = 0;
+    for (int t = 0; t < topics.length; t++) {
+      if (completedTopicKeys.contains('$phaseIndex:$t')) count++;
+    }
+    return count;
+  }
+
+  int get completedTopicsCount {
+    int count = 0;
+    for (int i = 0; i < phases.length; i++) {
+      count += completedTopicsInPhase(i);
+    }
+    return count;
+  }
+
+  int get topicProgressPercentage {
+    final total = totalTopicsCount;
+    if (total == 0) return progressPercentage;
+    return ((completedTopicsCount / total) * 100).round();
+  }
 
   int get progressPercentage {
     if (phases.isEmpty) return 0;
@@ -117,6 +152,7 @@ class EnrolledCourse {
     DateTime? enrolledAt,
     List<RoadmapPhase>? phases,
     Set<int>? completedPhaseIndices,
+    Set<String>? completedTopicKeys,
     int? quizScore,
     int? quizEarnedPoints,
     int? quizTotalPoints,
@@ -136,6 +172,7 @@ class EnrolledCourse {
       enrolledAt: enrolledAt ?? this.enrolledAt,
       phases: phases ?? this.phases,
       completedPhaseIndices: completedPhaseIndices ?? this.completedPhaseIndices,
+      completedTopicKeys: completedTopicKeys ?? this.completedTopicKeys,
       quizScore: clearQuiz ? null : (quizScore ?? this.quizScore),
       quizEarnedPoints: clearQuiz ? null : (quizEarnedPoints ?? this.quizEarnedPoints),
       quizTotalPoints: clearQuiz ? null : (quizTotalPoints ?? this.quizTotalPoints),

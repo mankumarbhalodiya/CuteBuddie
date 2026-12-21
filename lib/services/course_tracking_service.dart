@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/course_roadmap.dart';
 import '../models/language_resource.dart';
 import '../models/skill_data.dart';
+import '../models/subject_roadmap_data.dart';
 import '../repositories/assessment_repository.dart';
 import '../repositories/settings_repository.dart';
 import 'api_service.dart';
@@ -57,7 +58,7 @@ class CourseTrackingService {
     final template = _buildCourseForSkill(skillTitle);
     final course = template.copyWith(
       enrolledAt: DateTime.now(),
-      completedPhaseIndices: {0}, // First milestone unlocked upon enrollment
+      completedPhaseIndices: const {},
       isActive: _enrolledCourses.isEmpty,
     );
 
@@ -221,6 +222,60 @@ class CourseTrackingService {
     );
   }
 
+  void toggleTopicCompletion(String skillTitle, int phaseIndex, int topicIndex) {
+    final index = _enrolledCourses.indexWhere(
+      (c) => c.title.toLowerCase() == skillTitle.toLowerCase() ||
+             c.languageName.toLowerCase() == skillTitle.toLowerCase(),
+    );
+    if (index == -1) return;
+
+    final current = _enrolledCourses[index];
+    if (phaseIndex < 0 || phaseIndex >= current.phases.length) return;
+    final topicCount = current.phases[phaseIndex].topics.length;
+    if (topicIndex < 0 || topicIndex >= topicCount) return;
+
+    final updatedPhases = Set<int>.from(current.completedPhaseIndices);
+    final updatedTopics = Set<String>.from(current.completedTopicKeys);
+
+    // If the whole phase was previously marked complete, expand its topics first
+    if (updatedPhases.contains(phaseIndex)) {
+      for (int t = 0; t < topicCount; t++) {
+        updatedTopics.add('$phaseIndex:$t');
+      }
+      updatedPhases.remove(phaseIndex);
+    }
+
+    final key = '$phaseIndex:$topicIndex';
+    if (updatedTopics.contains(key)) {
+      updatedTopics.remove(key);
+    } else {
+      updatedTopics.add(key);
+    }
+
+    // Check if all topics in this phase are now completed
+    bool allDone = topicCount > 0;
+    for (int t = 0; t < topicCount; t++) {
+      if (!updatedTopics.contains('$phaseIndex:$t')) {
+        allDone = false;
+        break;
+      }
+    }
+    if (allDone) {
+      updatedPhases.add(phaseIndex);
+    }
+
+    _enrolledCourses[index] = current.copyWith(
+      completedPhaseIndices: updatedPhases,
+      completedTopicKeys: updatedTopics,
+    );
+    enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    ApiService.instance.updateMilestoneProgress(
+      courseId: _enrolledCourses[index].id,
+      title: _enrolledCourses[index].title,
+      completedPhaseIndices: updatedPhases.toList(),
+    );
+  }
+
   void updateQuizResult({
     required String skillTitle,
     required int earnedPoints,
@@ -247,7 +302,7 @@ class CourseTrackingService {
       final template = _buildCourseForSkill(skillTitle);
       final enrolled = template.copyWith(
         enrolledAt: DateTime.now(),
-        completedPhaseIndices: {0},
+        completedPhaseIndices: const {},
         quizEarnedPoints: earnedPoints,
         quizTotalPoints: totalPoints,
         quizScore: percentage,
@@ -680,6 +735,25 @@ class CourseTrackingService {
     final title = skillTitle.trim();
     final lower = title.toLowerCase();
 
+    final spec = SubjectRoadmapRepository.getForSubject(title);
+    if (spec != null) {
+      final cleanName = title.replaceAll('Developer', '').replaceAll('Engineer', '').trim();
+      final langName = lower == 'flutter developer'
+          ? 'Dart & Flutter'
+          : (cleanName.isNotEmpty ? cleanName : spec.title);
+      return EnrolledCourse(
+        id: title.replaceAll(' ', '_').toLowerCase(),
+        title: title,
+        languageName: langName,
+        category: spec.category,
+        description: spec.goal,
+        difficulty: 'Beginner to Advanced',
+        totalEstimatedHours: spec.estimatedHours,
+        enrolledAt: DateTime.now(),
+        phases: spec.phases,
+      );
+    }
+
     if (lower.contains('python')) {
       return EnrolledCourse(
         id: 'python_dev',
@@ -956,8 +1030,23 @@ class CourseTrackingService {
         ],
       );
     } else {
-      // Dynamic fallback for any other skill in the catalog
       final cleanName = title.replaceAll('Developer', '').replaceAll('Engineer', '').trim();
+      final spec = SubjectRoadmapRepository.getForSubject(title);
+      if (spec != null) {
+        return EnrolledCourse(
+          id: title.replaceAll(' ', '_').toLowerCase(),
+          title: title,
+          languageName: cleanName.isNotEmpty ? cleanName : title,
+          category: spec.category,
+          description: spec.goal,
+          difficulty: 'Beginner to Advanced',
+          totalEstimatedHours: spec.estimatedHours,
+          enrolledAt: DateTime.now(),
+          phases: spec.phases,
+        );
+      }
+
+      // Dynamic fallback for any other skill in the catalog
       return EnrolledCourse(
         id: title.replaceAll(' ', '_').toLowerCase(),
         title: title,

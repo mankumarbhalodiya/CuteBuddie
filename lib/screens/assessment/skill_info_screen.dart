@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import '../../models/course_roadmap.dart';
 import '../../models/skill_data.dart';
 import '../../models/subject_info_data.dart';
+import '../../models/subject_roadmap_data.dart';
 import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
-import '../roadmap/roadmap_detail_screen.dart';
 import '../roadmap/subject_roadmap_detail_screen.dart';
 import 'quiz_screen.dart';
 
@@ -101,14 +101,59 @@ class SkillInfoScreen extends StatelessWidget {
     );
   }
 
-  void _skipQuiz(BuildContext context) {
-    CourseTrackingService.instance.enroll(skill.title);
-    CourseTrackingService.instance.setActiveCourse(skill.title);
+  void _previewSubjectTopics(BuildContext context) {
+    final spec = SubjectRoadmapRepository.getForSubject(skill.title);
+    final previewCourse = EnrolledCourse(
+      id: skill.title.replaceAll(' ', '_').toLowerCase(),
+      title: skill.title,
+      languageName: skill.title,
+      category: spec?.category ?? skill.category,
+      description: spec?.goal ?? skill.description,
+      difficulty: 'Beginner to Advanced',
+      totalEstimatedHours: spec?.estimatedHours ?? 40,
+      enrolledAt: DateTime.now(),
+      phases: spec?.phases ??
+          [
+            RoadmapPhase(
+              number: 1,
+              title: 'Module 1: Basics',
+              description: 'Core fundamentals of ${skill.title}.',
+              topics: skill.basicsTopics
+                  .split('·')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
+              estimatedHours: 10,
+            ),
+            RoadmapPhase(
+              number: 2,
+              title: 'Module 2: Core Skills',
+              description: 'Intermediate concepts of ${skill.title}.',
+              topics: skill.coreTopics
+                  .split('·')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
+              estimatedHours: 15,
+            ),
+            RoadmapPhase(
+              number: 3,
+              title: 'Module 3: Advanced',
+              description: 'Advanced mastery of ${skill.title}.',
+              topics: skill.advancedTopics
+                  .split('·')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
+              estimatedHours: 15,
+            ),
+          ],
+    );
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => RoadmapDetailScreen(
-          skill: skill,
-          experienceLevel: 'Beginner',
+        builder: (_) => SubjectRoadmapDetailScreen(
+          course: previewCourse,
+          readOnly: true,
         ),
       ),
     );
@@ -417,6 +462,87 @@ class SkillInfoScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+
+                      // Roadmap Preview Card (Modules & Hours before enrolling)
+                      Builder(
+                        builder: (context) {
+                          final preview = SubjectRoadmapRepository.getForSubject(
+                              skill.title);
+                          if (preview == null) return const SizedBox.shrink();
+                          return Column(
+                            children: [
+                              const SizedBox(height: 12),
+                              Material(
+                                color: cardBg,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18),
+                                  side: BorderSide(color: borderCol),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Theme(
+                                  data: theme.copyWith(
+                                      dividerColor: Colors.transparent),
+                                  child: ExpansionTile(
+                                    tilePadding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 4),
+                                    childrenPadding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 14),
+                                    leading: Icon(
+                                      Icons.alt_route_rounded,
+                                      size: 20,
+                                      color: primaryText,
+                                    ),
+                                    title: Text(
+                                      'ROADMAP PREVIEW (${preview.phases.length} MODULES)',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.7,
+                                        color: primaryText,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Tap to preview modules before starting',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: secondaryText,
+                                      ),
+                                    ),
+                                    children: preview.phases.map((p) {
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 8),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Icon(
+                                              Icons.circle,
+                                              size: 6,
+                                              color: secondaryText,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                '${p.title} (${p.topics.length} topics)',
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: primaryText,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -493,12 +619,12 @@ class SkillInfoScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               TextButton(
-                                onPressed: () => _skipQuiz(context),
+                                onPressed: () => _previewSubjectTopics(context),
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 child: Text(
-                                  'New to ${skill.title}? Skip the quiz →',
+                                  'See the subject topics →',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,

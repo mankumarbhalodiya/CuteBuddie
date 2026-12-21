@@ -5,7 +5,6 @@ import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/language_resources_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
 
 class MyRoadmapsScreen extends StatelessWidget {
@@ -328,18 +327,6 @@ class MyRoadmapsScreen extends StatelessWidget {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => LanguageResourcesScreen(initialLanguage: course.languageName),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.menu_book_rounded, color: AppTheme.matchaBrew),
-                              tooltip: 'Resources',
                             ),
                           ],
                         ),

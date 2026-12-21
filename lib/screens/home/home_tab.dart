@@ -326,12 +326,17 @@ class _HomeTabState extends State<HomeTab> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Optional Quick Resume Strip if user already has an active roadmap
+                    // Quick Resume Strip: picks the incomplete course nearest to 100%
                     ValueListenableBuilder<List<EnrolledCourse>>(
                       valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
-                      builder: (context, _, _) {
-                        final active = CourseTrackingService.instance.activeCourse;
-                        if (active == null) return const SizedBox.shrink();
+                      builder: (context, courses, _) {
+                        final incomplete = courses
+                            .where((c) => c.topicProgressPercentage < 100)
+                            .toList();
+                        if (incomplete.isEmpty) return const SizedBox.shrink();
+                        incomplete.sort((a, b) => b.topicProgressPercentage
+                            .compareTo(a.topicProgressPercentage));
+                        final resumeCourse = incomplete.first;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Material(
@@ -353,7 +358,7 @@ class _HomeTabState extends State<HomeTab> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        'Continue ${active.languageName} · ${active.progressPercentage}%',
+                                        'Continue ${resumeCourse.languageName} · ${resumeCourse.topicProgressPercentage}%',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(

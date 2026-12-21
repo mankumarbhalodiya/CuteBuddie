@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../models/course_roadmap.dart';
 import '../../models/skill_data.dart';
-import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../services/quiz_report_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
-import '../assessment/quiz_screen.dart';
 import 'quiz_pdf_viewer_screen.dart';
-import 'language_resources_screen.dart';
 
 class RoadmapDetailScreen extends StatefulWidget {
   final SkillItem skill;
@@ -33,19 +30,6 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
   void initState() {
     super.initState();
     ActiveRoadmapManager.setActiveSkill(widget.skill);
-  }
-
-  void _startQuiz(BuildContext context, EnrolledCourse course) {
-    final assessment = AssessmentService.instance.getAssessment(
-      course.title,
-      course.category,
-      questionCount: 15,
-    );
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => QuizScreen(assessment: assessment),
-      ),
-    );
   }
 
   @override
@@ -279,31 +263,6 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                               ),
                             ),
                           ],
-                          if (isEnrolled) ...[
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => LanguageResourcesScreen(initialLanguage: course.languageName),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.menu_book_rounded, size: 16),
-                                label: Text('View ${course.languageName} Resources'),
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: AppTheme.matchaBrew),
-                                  foregroundColor: AppTheme.matchaBrew,
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -316,12 +275,12 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                             .getReportForSubject(course.title);
                         final hasQuiz =
                             course.quizScore != null || savedReport != null;
+                        if (!hasQuiz) return const SizedBox.shrink();
                         return Row(
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  if (hasQuiz) {
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
                                     final report = savedReport ??
                                         QuizPdfReport(
                                           subjectName: course.title,
@@ -345,46 +304,42 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                             QuizPdfViewerScreen(report: report),
                                       ),
                                     );
-                                  } else {
-                                    _startQuiz(context, course);
-                                  }
-                                },
-                                icon: Icon(
-                                  hasQuiz
-                                      ? Icons.picture_as_pdf_rounded
-                                      : Icons.quiz_outlined,
-                                  size: 18,
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface,
-                                ),
-                                label: Text(
-                                  hasQuiz
-                                      ? 'View Quiz PDF'
-                                      : 'Take Diagnostic Quiz',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
+                                  },
+                                  icon: Icon(
+                                    Icons.picture_as_pdf_rounded,
+                                    size: 18,
                                     color:
                                         Theme.of(context).colorScheme.onSurface,
                                   ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  side: BorderSide(
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
+                                  label: Text(
+                                    'View Quiz PDF',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
                                   ),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                    side: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        );
+                            ],
+                          );
                       },
                     ),
                     const SizedBox(height: 24),
@@ -535,14 +490,6 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                                       ? TextDecoration.lineThrough
                                                       : null,
                                                 ),
-                                              ),
-                                            ),
-                                            Text(
-                                              '${phase.estimatedHours}h',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppTheme.textSecondary,
                                               ),
                                             ),
                                           ],
