@@ -1,0 +1,113 @@
+[33mcommit bd02cc6b9c44ab8f88a36522499d28e0801cc1c6[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mtesting[m[33m, [m[1;31morigin/testing[m[33m)[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sun Dec 20 20:05:16 2026 +0530
+
+    Remove Duplicate Questions From 99 Subjects
+
+[33mcommit 65234dc5edd6709f67f00777027f77e0af207420[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sun Dec 20 19:46:23 2026 +0530
+
+    Upgread Home & Explore Screen , Add questions on TiDB cloud and render
+
+[33mcommit cd0d2e01362b3a962c9e614f7381a4b9cff8b85c[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sun Dec 20 11:45:21 2026 +0530
+
+    Update ForgetPassword
+
+[33mcommit f8577bac927d8c89d3e847de27bc567b115c5f2e[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sun Dec 20 11:25:10 2026 +0530
+
+    Send Mail Of ForgetPassword
+
+[33mcommit 02f770889b20bb653d9e62d321d086e374a1a272[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sat Dec 19 13:56:22 2026 +0530
+
+    Fix Google Conflicts
+
+[33mcommit 46ed891f1747a902c9fcea2acc79274685ec25f1[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sat Dec 19 13:29:41 2026 +0530
+
+    Fix Error
+
+[33mcommit 3bc16ca6035d3e50a1e5303dafb0080640c4daa0[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sat Dec 19 13:16:00 2026 +0530
+
+    Fix Error
+
+[33mcommit a52030e39a28cb23c3a65e7cef7ed57c61d650a3[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sat Dec 19 13:00:38 2026 +0530
+
+    Add Render & Cloud Mysql
+
+[33mcommit 4fceebdae27afbb8e1633474c2066507bc2c79ff[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Sat Dec 19 11:28:43 2026 +0530
+
+    Fix Conflicts
+
+[33mcommit b7d4c72e5684f28b97bdd7b8e183c10e41b3b86f[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Fri Dec 18 23:13:24 2026 +0530
+
+    Update database and add Google auth
+
+[33mcommit 2927b9545d8842d24c2c674fbb9610bc3fe1005e[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Fri Dec 18 20:55:24 2026 +0530
+
+    Fix Formate
+
+[33mcommit ce9d1a1e9ca1093ccad8f73d681c7e0d11e424b9[m
+Author: Kishan1251 <kishankumar.kalavadiya125821@marwadiuniversity.ac.in>
+Date:   Fri Dec 18 20:44:48 2026 +0530
+
+    Add Mysql , Shared Preferences , Search , Quiz
+
+[33mcommit 45b17ba4f8c917dd2fe8129e0214a33be43a3013[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Fri Dec 18 20:12:14 2026 +0530
+
+    Add Search,Quiz,QuizReport
+
+[33mcommit d86c136436a651b08d15037b558813349080f2e6[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Mon Sep 28 19:54:15 2026 +0530
+
+    Fix the Formate
+
+[33mcommit 3d5c0224423362007586c5b865f0589d9607324a[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Mon Sep 28 19:40:59 2026 +0530
+
+    Fix the Formate
+
+[33mcommit b3ee6c3b6041e6cbe0876786558e82dee23e7568[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Tue Aug 25 19:32:47 2026 +0530
+
+    Add the Splash Scrren , Login Screen , Structure of the APP
+
+[33mcommit 7334f567db9fee6054811527e6dd6576d8bb610c[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m
+Author: Kishan1251 <kishankumar.kalavadiya125821@marwadiuniversity.ac.in>
+Date:   Tue Aug 18 08:46:10 2026 +0530
+
+    Fix typo in README.md
+
+[33mcommit c8be2c64964292aa23c41911d2e53ac1b564de16[m
+Author: Krish15 <krishmendpara3@gmail.com>
+Date:   Tue Aug 18 08:45:15 2026 +0530
+
+    Update README.md
+
+[33mcommit 6261e640a001d8106775835d78d0510da750ebde[m[33m ([m[1;31morigin/Testing[m[33m)[m
+Author: mankumarbhalodiya <manbhalodiya22@gmail.com>
+Date:   Mon Aug 3 12:34:24 2026 +0530
+
+    frist commit
