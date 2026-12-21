@@ -599,8 +599,12 @@ const server = http.createServer(async (req, res) => {
   const parts = pathname.split('/').filter(Boolean);
 
   try {
-    // 1. GET /api/health
-    if (req.method === 'GET' && pathname === '/api/health') {
+    // 1. GET/HEAD /api/health
+    if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/api/health') {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end();
+      }
       return sendJson(res, 200, {
         status: 'ok',
         message: 'Learning Roadmap API is running',
@@ -608,8 +612,12 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 1b. GET /delete-account (Play Store Account & Data Deletion instructions page)
-    if (req.method === 'GET' && pathname === '/delete-account') {
+    // 1b. GET/HEAD /delete-account (Play Store Account & Data Deletion instructions page)
+    if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/delete-account') {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end();
+      }
       return sendHtml(
         res,
         200,
@@ -649,8 +657,12 @@ const server = http.createServer(async (req, res) => {
       );
     }
 
-    // 1c. GET /privacy (Play Store Privacy Policy page)
-    if (req.method === 'GET' && pathname === '/privacy') {
+    // 1c. GET/HEAD /privacy (Play Store Privacy Policy page)
+    if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/privacy') {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end();
+      }
       return sendHtml(
         res,
         200,
