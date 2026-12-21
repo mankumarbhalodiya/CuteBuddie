@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
 import 'services/course_tracking_service.dart';
+import 'services/daily_practice_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SettingsService.instance.loadLocalCache();
+  await DailyPracticeService.instance.initFromLocal();
   _syncAllFromBackend();
   runApp(const CutebuddieApp());
 }
@@ -16,6 +18,9 @@ Future<void> _syncAllFromBackend() async {
     SettingsService.instance.syncFromBackend(),
     CourseTrackingService.instance.syncFromBackend(),
   ]);
+  await DailyPracticeService.instance.syncForEnrolledCourses(
+    CourseTrackingService.instance.enrolledCourses,
+  );
 }
 
 class CutebuddieApp extends StatefulWidget {

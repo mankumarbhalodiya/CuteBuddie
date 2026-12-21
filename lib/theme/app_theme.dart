@@ -1,30 +1,30 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Brand Color Palette
-  static const Color almond = Color(0xFFD6BD98);
-  static const Color matchaBrew = Color(0xFF677D6A);
+  // Classic Black & White Brand Palette
+  static const Color almond = Color(0xFFE4E4E7);
+  static const Color matchaBrew = Color(0xFF111111);
   static const Color white = Color(0xFFFFFFFF);
 
-  // Complementary Tones for High Visual Polish
-  static const Color eclipse = Color(0xFF1A241E); // Deep Forest/Eclipse for dark surfaces & splash
-  static const Color backgroundLight = Color(0xFFFAF8F5); // Soft cream/almond white background
+  // Complementary Monochrome Tones for Classic Look
+  static const Color eclipse = Color(0xFF0A0A0A);
+  static const Color backgroundLight = Color(0xFFFAFAFA);
   static const Color cardLight = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF1E2822);
-  static const Color textSecondary = Color(0xFF677D6A);
-  static const Color textMuted = Color(0xFF9AA79C);
-  static const Color borderLight = Color(0xFFE5DFC9);
-  static const Color inputFill = Color(0xFFF4F1EA);
+  static const Color textPrimary = Color(0xFF111111);
+  static const Color textSecondary = Color(0xFF52525B);
+  static const Color textMuted = Color(0xFF8A8A93);
+  static const Color borderLight = Color(0xFFE4E4E7);
+  static const Color inputFill = Color(0xFFF4F4F5);
   static const Color facebookBlue = Color(0xFF1877F2);
 
-  // Dark palette tokens
-  static const Color backgroundDark = Color(0xFF131A15);
-  static const Color cardDark = Color(0xFF1A241E);
-  static const Color textPrimaryDark = Color(0xFFF4F1EA);
-  static const Color textSecondaryDark = Color(0xFFD6BD98);
-  static const Color textMutedDark = Color(0xFF8E9E91);
-  static const Color borderDark = Color(0xFF2E3D33);
-  static const Color inputFillDark = Color(0xFF212E26);
+  // Dark palette tokens (Classic Pure Black & Crisp White)
+  static const Color backgroundDark = Color(0xFF0A0A0A);
+  static const Color cardDark = Color(0xFF141414);
+  static const Color textPrimaryDark = Color(0xFFFAFAFA);
+  static const Color textSecondaryDark = Color(0xFFD4D4D8);
+  static const Color textMutedDark = Color(0xFFA1A1AA);
+  static const Color borderDark = Color(0xFF27272A);
+  static const Color inputFillDark = Color(0xFF18181B);
 
   static TextTheme _buildTextTheme(Color primary, Color secondary) {
     return TextTheme(
@@ -68,8 +68,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: matchaBrew,
-          foregroundColor: white,
+          backgroundColor: textPrimaryDark,
+          foregroundColor: matchaBrew,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(
@@ -125,10 +125,10 @@ class AppTheme {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: backgroundDark,
       colorScheme: const ColorScheme.dark(
-        primary: matchaBrew,
+        primary: textPrimaryDark,
         secondary: almond,
         surface: cardDark,
-        onPrimary: white,
+        onPrimary: matchaBrew,
         onSecondary: textPrimaryDark,
         onSurface: textPrimaryDark,
       ),
@@ -147,8 +147,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: matchaBrew,
-          foregroundColor: white,
+          backgroundColor: textPrimaryDark,
+          foregroundColor: matchaBrew,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(

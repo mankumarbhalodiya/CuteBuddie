@@ -111,6 +111,121 @@ async function ensurePasswordResetsTable() {
   `);
 }
 
+async function ensureDailyPracticeTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_practice_questions (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      subject_id INT NOT NULL,
+      topic_title VARCHAR(160) NOT NULL,
+      question_id INT NOT NULL,
+      difficulty VARCHAR(24) NOT NULL,
+      practice_date DATE NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_dp_subj_date_q (subject_id, practice_date, question_id),
+      INDEX idx_dp_subj_date (subject_id, practice_date)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_question_attempts (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      subject_id INT NOT NULL,
+      question_id INT NOT NULL,
+      submitted_answer VARCHAR(255) NOT NULL,
+      is_correct TINYINT(1) NOT NULL DEFAULT 0,
+      practice_date DATE NOT NULL,
+      attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_dqa_user_subj_date_q (user_id, subject_id, practice_date, question_id),
+      INDEX idx_dqa_user_date (user_id, practice_date)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_practice_activity (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      activity_date DATE NOT NULL,
+      total_attempts INT NOT NULL DEFAULT 0,
+      correct_attempts INT NOT NULL DEFAULT 0,
+      subjects_practised TEXT NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_dpa_user_date (user_id, activity_date),
+      INDEX idx_dpa_user_date (user_id, activity_date)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_streaks (
+      user_id INT PRIMARY KEY,
+      current_streak INT NOT NULL DEFAULT 0,
+      longest_streak INT NOT NULL DEFAULT 0,
+      last_activity_date DATE NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_achievement_badges (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      badge_type VARCHAR(40) NOT NULL,
+      earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_uab_user_badge (user_id, badge_type),
+      INDEX idx_uab_user (user_id)
+    )
+  `);
+}
+
+function toIsoDateOnly(val) {
+  if (!val) return null;
+  if (val instanceof Date) {
+    return val.toISOString().slice(0, 10);
+  }
+  const s = String(val).trim();
+  const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+}
+
+function prevIsoDate(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d - 1));
+  return dt.toISOString().slice(0, 10);
+}
+
+function computeStreaksFromSortedAscDates(ascDates, referenceDateIso) {
+  if (!ascDates.length) {
+    return { currentStreak: 0, longestStreak: 0, lastActivityDate: null };
+  }
+  const uniqueAsc = Array.from(new Set(ascDates)).sort();
+  let longest = 1;
+  let run = 1;
+  for (let i = 1; i < uniqueAsc.length; i++) {
+    if (prevIsoDate(uniqueAsc[i]) === uniqueAsc[i - 1]) {
+      run++;
+      if (run > longest) longest = run;
+    } else {
+      run = 1;
+    }
+  }
+
+  const lastDate = uniqueAsc[uniqueAsc.length - 1];
+  const yesterday = prevIsoDate(referenceDateIso);
+  let current = 0;
+  if (lastDate === referenceDateIso || lastDate === yesterday) {
+    current = 1;
+    for (let i = uniqueAsc.length - 2; i >= 0; i--) {
+      if (prevIsoDate(uniqueAsc[i + 1]) === uniqueAsc[i]) {
+        current++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return { currentStreak: current, longestStreak: longest, lastActivityDate: lastDate };
+}
+
 function sha256Hex(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
 }
@@ -1355,6 +1470,367 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 201, { success: true, id: ins.insertId });
     }
 
+    // 21. GET /api/daily-practice?userId=...&date=YYYY-MM-DD
+    if (req.method === 'GET' && pathname === '/api/daily-practice') {
+      const userId = parseInt(url.searchParams.get('userId') || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const practiceDate = toIsoDateOnly(url.searchParams.get('date')) || toIsoDateOnly(new Date());
+
+      const [roadmaps] = await pool.query(
+        `SELECT r.id AS roadmap_id, r.skill_id, r.title, r.level, r.progress_percentage,
+                s.skill_name, s.category
+         FROM roadmaps r
+         LEFT JOIN skills s ON s.id = r.skill_id
+         WHERE r.user_id = ?
+         ORDER BY r.is_active DESC, r.created_at ASC`,
+        [userId]
+      );
+
+      const subjectsPayload = [];
+      for (const rm of roadmaps) {
+        const subjectId = rm.skill_id;
+        if (!subjectId) continue;
+
+        const [stages] = await pool.query(
+          `SELECT title, status FROM roadmap_stages WHERE roadmap_id = ? ORDER BY stage_order ASC`,
+          [rm.roadmap_id]
+        );
+        const activeStage =
+          stages.find((st) => st.status === 'In Progress') ||
+          stages.find((st) => st.status !== 'Completed') ||
+          stages[0];
+        const currentTopic = activeStage?.title || rm.skill_name || rm.title;
+
+        // Determine allowed difficulties based on roadmap progress (prevent Hard before later stages)
+        const pct = Number(rm.progress_percentage || 0);
+        const allowedDiffs = pct >= 60 ? ['Easy', 'Medium', 'Hard'] : ['Easy', 'Medium'];
+
+        let [assigned] = await pool.query(
+          `SELECT dpq.question_id, dpq.topic_title, dpq.difficulty,
+                  a.question, a.option_a, a.option_b, a.option_c, a.option_d,
+                  a.correct_answer, a.explanation
+           FROM daily_practice_questions dpq
+           JOIN assessments a ON a.id = dpq.question_id
+           WHERE dpq.subject_id = ? AND dpq.practice_date = ?
+           ORDER BY dpq.id ASC
+           LIMIT 3`,
+          [subjectId, practiceDate]
+        );
+
+        if (assigned.length < 3) {
+          const [poolRows] = await pool.query(
+            `SELECT id, question, option_a, option_b, option_c, option_d,
+                    correct_answer, difficulty, topic, explanation
+             FROM assessments
+             WHERE skill_id = ? AND difficulty IN (?)
+             ORDER BY RAND()
+             LIMIT 3`,
+            [subjectId, allowedDiffs]
+          );
+          for (const q of poolRows) {
+            await pool.query(
+              `INSERT IGNORE INTO daily_practice_questions
+               (subject_id, topic_title, question_id, difficulty, practice_date)
+               VALUES (?, ?, ?, ?, ?)`,
+              [subjectId, q.topic || currentTopic, q.id, q.difficulty || 'Easy', practiceDate]
+            );
+          }
+          [assigned] = await pool.query(
+            `SELECT dpq.question_id, dpq.topic_title, dpq.difficulty,
+                    a.question, a.option_a, a.option_b, a.option_c, a.option_d,
+                    a.correct_answer, a.explanation
+             FROM daily_practice_questions dpq
+             JOIN assessments a ON a.id = dpq.question_id
+             WHERE dpq.subject_id = ? AND dpq.practice_date = ?
+             ORDER BY dpq.id ASC
+             LIMIT 3`,
+            [subjectId, practiceDate]
+          );
+        }
+
+        const [attempts] = await pool.query(
+          `SELECT question_id, submitted_answer, is_correct
+           FROM daily_question_attempts
+           WHERE user_id = ? AND subject_id = ? AND practice_date = ?`,
+          [userId, subjectId, practiceDate]
+        );
+        const attemptMap = new Map(attempts.map((a) => [Number(a.question_id), a]));
+        const letterToIndex = { A: 0, B: 1, C: 2, D: 3 };
+
+        const questions = assigned.map((r) => {
+          const att = attemptMap.get(Number(r.question_id));
+          return {
+            id: String(r.question_id),
+            question: r.question,
+            options: [r.option_a, r.option_b, r.option_c, r.option_d],
+            correctOptionIndex: letterToIndex[String(r.correct_answer || 'A').toUpperCase()] ?? 0,
+            difficulty: String(r.difficulty || 'Easy'),
+            topic: r.topic_title || currentTopic,
+            explanation: r.explanation || '',
+            attempted: Boolean(att),
+            submittedAnswer: att ? att.submitted_answer : null,
+            isCorrect: att ? Boolean(att.is_correct) : null,
+          };
+        });
+
+        subjectsPayload.push({
+          subjectId,
+          subjectName: rm.skill_name || rm.title,
+          category: rm.category || 'General',
+          currentTopic,
+          progressPercentage: pct,
+          attemptedCount: attempts.length,
+          totalQuestions: questions.length || 3,
+          questions,
+        });
+      }
+
+      const [actRows] = await pool.query(
+        `SELECT activity_date, total_attempts, correct_attempts
+         FROM daily_practice_activity
+         WHERE user_id = ? AND activity_date <= ?
+         ORDER BY activity_date ASC`,
+        [userId, practiceDate]
+      );
+      const ascDates = actRows.map((r) => toIsoDateOnly(r.activity_date)).filter(Boolean);
+      const streak = computeStreaksFromSortedAscDates(ascDates, practiceDate);
+      const totalAttempts = actRows.reduce((s, r) => s + Number(r.total_attempts || 0), 0);
+
+      const [badgeRows] = await pool.query(
+        `SELECT badge_type, earned_at FROM user_achievement_badges WHERE user_id = ? ORDER BY earned_at ASC`,
+        [userId]
+      );
+
+      return sendJson(res, 200, {
+        date: practiceDate,
+        subjects: subjectsPayload,
+        streak: {
+          currentStreak: streak.currentStreak,
+          longestStreak: streak.longestStreak,
+          lastActivityDate: streak.lastActivityDate,
+          totalActiveDays: ascDates.length,
+          totalAttempts,
+        },
+        badges: badgeRows.map((b) => ({
+          badgeType: b.badge_type,
+          earnedAt: b.earned_at,
+        })),
+      });
+    }
+
+    // 22. POST /api/daily-practice/attempt
+    if (req.method === 'POST' && pathname === '/api/daily-practice/attempt') {
+      const body = await readBody(req);
+      const userId = parseInt(body.userId || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+
+      const subjectId = body.subjectId ? Number(body.subjectId) : null;
+      const subjectName = String(body.subjectName || '').trim();
+      const questionId = parseInt(body.questionId || '0', 10);
+      const submittedAnswer = String(body.submittedAnswer ?? '').trim();
+      const activityDate = toIsoDateOnly(body.activityDate) || toIsoDateOnly(new Date());
+
+      // Reject future dates beyond +1 day timezone window
+      const maxAllowed = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      if (activityDate > maxAllowed) {
+        return sendJson(res, 400, { error: 'Future dates are not allowed' });
+      }
+      if (!submittedAnswer) {
+        return sendJson(res, 400, { error: 'submittedAnswer is required' });
+      }
+
+      const resolvedSkillId = await resolveSkillId(subjectId, subjectName);
+      if (!resolvedSkillId) {
+        return sendJson(res, 400, { error: 'Valid subjectId or subjectName is required' });
+      }
+
+      let isCorrect = Boolean(body.isCorrect);
+      if (questionId > 0) {
+        const [qRows] = await pool.query(
+          'SELECT correct_answer, option_a, option_b, option_c, option_d FROM assessments WHERE id = ? LIMIT 1',
+          [questionId]
+        );
+        if (qRows.length > 0) {
+          const letter = String(qRows[0].correct_answer || 'A').toUpperCase();
+          const idxMap = { A: '0', B: '1', C: '2', D: '3' };
+          const textMap = {
+            A: qRows[0].option_a,
+            B: qRows[0].option_b,
+            C: qRows[0].option_c,
+            D: qRows[0].option_d,
+          };
+          isCorrect =
+            submittedAnswer.toUpperCase() === letter ||
+            submittedAnswer === idxMap[letter] ||
+            submittedAnswer === String(textMap[letter] || '').trim();
+        }
+      }
+
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+
+        const [existingAttempt] = await conn.query(
+          `SELECT id, is_correct FROM daily_question_attempts
+           WHERE user_id = ? AND subject_id = ? AND practice_date = ? AND question_id = ?
+           LIMIT 1`,
+          [userId, resolvedSkillId, activityDate, questionId]
+        );
+        const alreadyAttempted = existingAttempt.length > 0;
+
+        await conn.query(
+          `INSERT INTO daily_question_attempts
+           (user_id, subject_id, question_id, submitted_answer, is_correct, practice_date)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             submitted_answer = VALUES(submitted_answer),
+             is_correct = VALUES(is_correct)`,
+          [userId, resolvedSkillId, questionId, submittedAnswer.slice(0, 255), isCorrect ? 1 : 0, activityDate]
+        );
+
+        const [actRows] = await conn.query(
+          `SELECT id, total_attempts, correct_attempts, subjects_practised
+           FROM daily_practice_activity
+           WHERE user_id = ? AND activity_date = ?
+           LIMIT 1`,
+          [userId, activityDate]
+        );
+
+        const displayName = subjectName || 'Practice';
+        if (actRows.length === 0) {
+          await conn.query(
+            `INSERT INTO daily_practice_activity
+             (user_id, activity_date, total_attempts, correct_attempts, subjects_practised)
+             VALUES (?, ?, 1, ?, ?)`,
+            [userId, activityDate, isCorrect ? 1 : 0, JSON.stringify([displayName])]
+          );
+        } else {
+          let prevSubjects = [];
+          try {
+            prevSubjects = JSON.parse(actRows[0].subjects_practised || '[]');
+          } catch {}
+          if (!prevSubjects.includes(displayName)) prevSubjects.push(displayName);
+          const addAttempt = alreadyAttempted ? 0 : 1;
+          const addCorrect = !alreadyAttempted && isCorrect ? 1 : 0;
+          await conn.query(
+            `UPDATE daily_practice_activity
+             SET total_attempts = total_attempts + ?,
+                 correct_attempts = correct_attempts + ?,
+                 subjects_practised = ?
+             WHERE id = ?`,
+            [addAttempt, addCorrect, JSON.stringify(prevSubjects), actRows[0].id]
+          );
+        }
+
+        const [allActDates] = await conn.query(
+          `SELECT activity_date, total_attempts FROM daily_practice_activity
+           WHERE user_id = ? AND activity_date <= ?
+           ORDER BY activity_date ASC`,
+          [userId, activityDate]
+        );
+        const ascDates = allActDates.map((r) => toIsoDateOnly(r.activity_date)).filter(Boolean);
+        const streak = computeStreaksFromSortedAscDates(ascDates, activityDate);
+
+        const [prevStreakRows] = await conn.query(
+          'SELECT longest_streak FROM user_streaks WHERE user_id = ? LIMIT 1',
+          [userId]
+        );
+        const finalLongest = Math.max(
+          streak.longestStreak,
+          prevStreakRows.length > 0 ? Number(prevStreakRows[0].longest_streak || 0) : 0
+        );
+
+        await conn.query(
+          `INSERT INTO user_streaks (user_id, current_streak, longest_streak, last_activity_date)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             current_streak = VALUES(current_streak),
+             longest_streak = VALUES(longest_streak),
+             last_activity_date = VALUES(last_activity_date)`,
+          [userId, streak.currentStreak, finalLongest, streak.lastActivityDate]
+        );
+
+        const newlyUnlockedBadges = [];
+        for (const milestone of [7, 15, 30]) {
+          if (streak.currentStreak >= milestone) {
+            const badgeType = `streak_${milestone}`;
+            const [insBadge] = await conn.query(
+              `INSERT IGNORE INTO user_achievement_badges (user_id, badge_type) VALUES (?, ?)`,
+              [userId, badgeType]
+            );
+            if (insBadge.affectedRows > 0) {
+              newlyUnlockedBadges.push(badgeType);
+            }
+          }
+        }
+
+        await conn.commit();
+
+        const [badges] = await conn.query(
+          `SELECT badge_type, earned_at FROM user_achievement_badges WHERE user_id = ? ORDER BY earned_at ASC`,
+          [userId]
+        );
+
+        return sendJson(res, 200, {
+          success: true,
+          isCorrect,
+          streak: {
+            currentStreak: streak.currentStreak,
+            longestStreak: finalLongest,
+            lastActivityDate: streak.lastActivityDate,
+            totalActiveDays: ascDates.length,
+            totalAttempts: allActDates.reduce((s, r) => s + Number(r.total_attempts || 0), 0),
+          },
+          newlyUnlockedBadges,
+          badges: badges.map((b) => ({ badgeType: b.badge_type, earnedAt: b.earned_at })),
+        });
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      } finally {
+        conn.release();
+      }
+    }
+
+    // 23. GET /api/daily-practice/calendar?userId=...&month=YYYY-MM
+    if (req.method === 'GET' && pathname === '/api/daily-practice/calendar') {
+      const userId = parseInt(url.searchParams.get('userId') || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const month = (url.searchParams.get('month') || new Date().toISOString().slice(0, 7)).trim();
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return sendJson(res, 400, { error: 'month must be YYYY-MM' });
+      }
+      const startDate = `${month}-01`;
+      const [y, m] = month.split('-').map(Number);
+      const endDate = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+
+      const [rows] = await pool.query(
+        `SELECT activity_date, total_attempts, correct_attempts, subjects_practised
+         FROM daily_practice_activity
+         WHERE user_id = ? AND activity_date BETWEEN ? AND ?
+         ORDER BY activity_date ASC`,
+        [userId, startDate, endDate]
+      );
+
+      const days = rows.map((r) => {
+        let subjects = [];
+        try {
+          subjects = JSON.parse(r.subjects_practised || '[]');
+        } catch {}
+        const total = Number(r.total_attempts || 0);
+        const correct = Number(r.correct_attempts || 0);
+        return {
+          date: toIsoDateOnly(r.activity_date),
+          totalAttempts: total,
+          correctAttempts: correct,
+          incorrectAttempts: Math.max(0, total - correct),
+          subjectsPractised: subjects,
+        };
+      });
+
+      return sendJson(res, 200, { month, days });
+    }
+
     return sendJson(res, 404, { error: 'Endpoint not found' });
   } catch (err) {
     console.error(`[API Error] ${req.method} ${pathname}:`, err.message);
@@ -1374,6 +1850,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     await ensurePasswordResetsTable();
     await ensureUserSettingsColumns();
     await ensureAssessmentsColumns();
+    await ensureDailyPracticeTables();
   } catch (err) {
     console.error('[DB] Failed startup schema check:', err.message);
   }

@@ -527,4 +527,80 @@ class ApiService {
       return false;
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Daily Practice, Streak & Activity Calendar
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>?> fetchDailyPractice({
+    required String dateIso,
+    int? userId,
+  }) async {
+    try {
+      final uid = userId ?? _currentUserId;
+      final uri = Uri.parse('$_baseUrl/daily-practice?userId=$uid&date=$dateIso');
+      final response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchDailyPractice failed: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> submitDailyPracticeAttempt({
+    int? subjectId,
+    required String subjectName,
+    required int questionId,
+    required String submittedAnswer,
+    required bool isCorrect,
+    required String activityDate,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/daily-practice/attempt'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              if (subjectId != null) 'subjectId': subjectId,
+              'subjectName': subjectName,
+              'questionId': questionId,
+              'submittedAnswer': submittedAnswer,
+              'isCorrect': isCorrect,
+              'activityDate': activityDate,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('[ApiService] submitDailyPracticeAttempt failed: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> fetchDailyPracticeCalendar({
+    required String monthKey,
+    int? userId,
+  }) async {
+    try {
+      final uid = userId ?? _currentUserId;
+      final uri = Uri.parse('$_baseUrl/daily-practice/calendar?userId=$uid&month=$monthKey');
+      final response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchDailyPracticeCalendar failed: $e');
+    }
+    return null;
+  }
 }

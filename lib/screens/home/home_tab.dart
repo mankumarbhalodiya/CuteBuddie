@@ -3,16 +3,16 @@ import '../../models/course_roadmap.dart';
 import '../../models/learning_preferences.dart';
 import '../../models/skill_data.dart';
 import '../../models/user_profile.dart';
-import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
+import '../../services/daily_practice_service.dart';
 import '../../services/local_session_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../../widgets/app_logo.dart';
-import '../assessment/quiz_screen.dart';
 import '../assessment/skill_info_screen.dart';
 import '../settings/notification_settings_screen.dart';
+import 'daily_questions_hub_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onNavigateToExplore;
@@ -29,18 +29,31 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  String _selectedSkillKey = 'Python';
   String _selectedCategory = 'All';
 
-  static const List<String> _categories = ['All', 'Programming', 'Web', 'Data'];
+  @override
+  void initState() {
+    super.initState();
+    CourseTrackingService.instance.enrolledCoursesNotifier.addListener(_onCoursesChanged);
+    _syncDailyPractice();
+  }
 
-  static const Map<String, List<String>> _domainQuickSkills = {
-    'Software & Web': ['Python', 'Java', 'C++', 'JS'],
-    'AI & Data Science': ['Python', 'Data', 'Gen AI', 'SQL'],
-    'Mobile Apps': ['Flutter', 'Kotlin', 'Swift', 'Dart'],
-    'Cloud & Security': ['Docker', 'AWS', 'Linux', 'Security'],
-    'UI/UX & Product': ['UI/UX', 'Figma', 'CSS', 'Product'],
-  };
+  @override
+  void dispose() {
+    CourseTrackingService.instance.enrolledCoursesNotifier.removeListener(_onCoursesChanged);
+    super.dispose();
+  }
+
+  void _onCoursesChanged() {
+    _syncDailyPractice();
+  }
+
+  void _syncDailyPractice() {
+    final courses = CourseTrackingService.instance.enrolledCoursesNotifier.value;
+    DailyPracticeService.instance.syncForEnrolledCourses(courses);
+  }
+
+  static const List<String> _categories = ['All', 'Programming', 'Web', 'Data'];
 
   static const List<_PopularTrack> _allTracks = [
     _PopularTrack(
@@ -125,30 +138,8 @@ class _HomeTabState extends State<HomeTab> {
     ),
   ];
 
-  List<String> _quickSkillsFor(String domain) {
-    return _domainQuickSkills[domain] ?? _domainQuickSkills['Software & Web']!;
-  }
-
-  String _fullSkillTitle(String key) {
-    switch (key) {
-      case 'JS':
-        return 'JavaScript';
-      case 'Gen AI':
-        return 'Generative AI';
-      case 'Data':
-        return 'Data Science';
-      case 'Security':
-        return 'Cybersecurity';
-      case 'CSS':
-        return 'Frontend Web';
-      default:
-        return key;
-    }
-  }
-
   SkillItem _resolveSkillItem(String key) {
-    final full = _fullSkillTitle(key);
-    final normalized = full.toLowerCase();
+    final normalized = key.trim().toLowerCase();
     final allSkills = SkillRepository.categories.expand((c) => c.skills).toList();
     for (final skill in allSkills) {
       if (skill.title.toLowerCase().contains(normalized)) {
@@ -156,44 +147,14 @@ class _HomeTabState extends State<HomeTab> {
       }
     }
     return SkillItem(
-      title: full,
+      title: key,
       category: LocalSessionService.instance.interestedDomain,
-      description: 'Master $full from core fundamentals to real-world projects.',
+      description: 'Master $key from core fundamentals to real-world projects.',
       keyCompetencies: ['Core Concepts', 'Hands-on Practice', 'Projects', 'Best Practices'],
       careerOutlook: 'High demand across modern teams',
       averageSalary: '\$95,000 - \$135,000',
       assessmentQuestions: const [],
     );
-  }
-
-  Future<void> _startQuizForSelected(String effectiveKey) async {
-    final skill = _resolveSkillItem(effectiveKey);
-    final assessment = await AssessmentService.instance.getAssessmentAsync(
-      skill.title,
-      skill.category,
-      questionCount: 15,
-    );
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => QuizScreen(assessment: assessment),
-      ),
-    );
-  }
-
-  void _skipQuizAndStartRoadmap(String effectiveKey) {
-    final skill = _resolveSkillItem(effectiveKey);
-    CourseTrackingService.instance.enroll(skill.title);
-    CourseTrackingService.instance.setActiveCourse(skill.title);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${skill.title} added to your Roadmap!'),
-        backgroundColor: AppTheme.matchaBrew,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-    widget.onNavigateToRoadmap();
   }
 
   String _firstName(UserProfile profile) {
@@ -240,12 +201,11 @@ class _HomeTabState extends State<HomeTab> {
             builder: (context, onboarding, _) {
               final role = onboarding['role'] ?? 'Student';
               final domain = onboarding['domain'] ?? 'Software & Web';
-              final quickSkills = _quickSkillsFor(domain);
-              final effectiveSelected = quickSkills.contains(_selectedSkillKey)
-                  ? _selectedSkillKey
-                  : quickSkills.first;
               final filteredTracks = _orderedTracksFor(domain);
-              final selectedDisplay = _fullSkillTitle(effectiveSelected);
+              final selectedDisplay = filteredTracks.isNotEmpty
+                  ? filteredTracks.first.displayName
+                  : 'Python';
+              const effectiveSelected = 'Python';
 
               return SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -253,7 +213,7 @@ class _HomeTabState extends State<HomeTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Top Bar: Logo + Bell
+                    // 1. Top Bar: Logo + Notification Bell
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -420,169 +380,180 @@ class _HomeTabState extends State<HomeTab> {
                       },
                     ),
 
-                    // 3. Elevated Hero Card: What do you want to master?
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(22),
-                        border:
-                            Border.all(color: AppTheme.matchaBrew.withValues(alpha: 0.3)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.matchaBrew.withValues(alpha: 0.08),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    // 3. Daily Questions Card (or Empty State for New Users)
+                    ValueListenableBuilder<List<EnrolledCourse>>(
+                      valueListenable:
+                          CourseTrackingService.instance.enrolledCoursesNotifier,
+                      builder: (context, enrolledCourses, _) {
+                        if (enrolledCourses.isEmpty) {
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: AppTheme.matchaBrew.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(20),
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: borderCol),
                             ),
-                            child: Text(
-                              'FOR $role · $domain'.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                                color: AppTheme.matchaBrew,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'What do you want to master?',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: primaryText,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: quickSkills.map((lang) {
-                              final selected = effectiveSelected == lang;
-                              return Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    right: lang == quickSkills.last ? 0 : 8,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Start Your Learning Journey',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryText,
                                   ),
-                                  child: InkWell(
-                                    onTap: () =>
-                                        setState(() => _selectedSkillKey = lang),
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 180),
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? AppTheme.matchaBrew
-                                            : chipFill,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: selected
-                                              ? AppTheme.matchaBrew
-                                              : borderCol,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Choose a subject that interests you and get a personalized roadmap to start learning step by step.',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: secondaryText,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: widget.onNavigateToExplore,
+                                    icon: const Icon(Icons.explore_rounded, size: 18),
+                                    label: const Text(
+                                      'Explore Subjects',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        return ListenableBuilder(
+                          listenable: DailyPracticeService.instance,
+                          builder: (context, _) {
+                            final dp = DailyPracticeService.instance;
+                            final practices = dp.subjectPractices;
+                            final totalDone = practices.fold<int>(
+                              0,
+                              (sum, s) => sum + s.attemptedCount,
+                            );
+                            final totalQs = practices.fold<int>(
+                              0,
+                              (sum, s) => sum + s.totalCount,
+                            );
+
+                            return Material(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(22),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(22),
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const DailyQuestionsHubScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(color: borderCol),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isDark
+                                                  ? AppTheme.inputFillDark
+                                                  : AppTheme.inputFill,
+                                              borderRadius: BorderRadius.circular(20),
+                                              border: Border.all(color: borderCol),
+                                            ),
+                                            child: Text(
+                                              '${enrolledCourses.length} ENROLLED · ${dp.currentStreak} DAY STREAK',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 0.7,
+                                                color: primaryText,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            '$totalDone/$totalQs today',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: secondaryText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Daily Questions',
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          color: primaryText,
                                         ),
                                       ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        lang,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Complete your daily questions and keep improving.',
                                         style: TextStyle(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: selected
-                                              ? AppTheme.white
-                                              : primaryText,
+                                          color: secondaryText,
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 14),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 46,
+                                        child: ElevatedButton.icon(
+                                          onPressed: () {
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const DailyQuestionsHubScreen(),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.quiz_rounded, size: 18),
+                                          label: const Text(
+                                            'Open Daily Questions',
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton(
-                              onPressed: () =>
-                                  _startQuizForSelected(effectiveSelected),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.matchaBrew,
-                                foregroundColor: AppTheme.white,
-                                elevation: 2,
-                                shadowColor:
-                                    AppTheme.matchaBrew.withValues(alpha: 0.35),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Find my starting point',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward_rounded, size: 18),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.timer_outlined,
-                                  size: 14, color: AppTheme.textSecondary),
-                              SizedBox(width: 4),
-                              Text(
-                                '10 quick questions · ~5 min',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Center(
-                            child: TextButton(
-                              onPressed: () =>
-                                  _skipQuizAndStartRoadmap(effectiveSelected),
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              child: const Text(
-                                'New to this? Skip the quiz →',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.matchaBrew,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                            );
+                          },
+                        );
+                      },
                     ),
                     const SizedBox(height: 18),
 
@@ -918,42 +889,43 @@ class _StepPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primaryText = theme.colorScheme.onSurface;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white10 : AppTheme.inputFill,
-        borderRadius: BorderRadius.circular(10),
+        color: isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 20,
-            height: 20,
-            decoration: const BoxDecoration(
-              color: AppTheme.matchaBrew,
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: primaryText,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: Text(
               number,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.white,
+                color: isDark ? AppTheme.matchaBrew : AppTheme.white,
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: primaryText,
+              height: 1.2,
             ),
           ),
         ],
@@ -983,3 +955,4 @@ class _PopularTrack {
     required this.accent,
   });
 }
+

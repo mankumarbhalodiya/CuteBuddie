@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/skill_data.dart';
+import '../../models/subject_info_data.dart';
 import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
@@ -120,6 +121,7 @@ class SkillInfoScreen extends StatelessWidget {
     final secondaryText = isDark ? Colors.white70 : AppTheme.textSecondary;
     final borderCol = isDark ? Colors.white12 : AppTheme.borderLight;
     final pillBg = isDark ? Colors.white10 : AppTheme.inputFill;
+    final info = SubjectInfoRepository.getForSubject(skill.title);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -186,111 +188,227 @@ class SkillInfoScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-
-                      // Concise Subject Info
-                      Text(
-                        skill.description,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: secondaryText,
-                          height: 1.45,
-                        ),
-                      ),
                       const SizedBox(height: 14),
 
-                      // Pills: [ 15 questions ] [ ~15 min ] [ Beginner → Advanced ] [ Career Outlook ]
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _MetaPill(
-                            label: '15 questions',
-                            bg: pillBg,
-                            border: borderCol,
-                            textColor: primaryText,
+                      // 1. Overview
+                      _SubjectSectionCard(
+                        title: 'OVERVIEW',
+                        cardBg: cardBg,
+                        borderCol: borderCol,
+                        secondaryText: secondaryText,
+                        child: Text(
+                          info?.overview ?? skill.description,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: primaryText,
+                            height: 1.5,
                           ),
-                          _MetaPill(
-                            label: '~15 min',
-                            bg: pillBg,
-                            border: borderCol,
-                            textColor: primaryText,
-                          ),
-                          _MetaPill(
-                            label: 'Beginner → Advanced',
-                            bg: pillBg,
-                            border: borderCol,
-                            textColor: primaryText,
-                          ),
-                          if (skill.careerOutlook.trim().isNotEmpty)
-                            _MetaPill(
-                              label: skill.careerOutlook,
-                              bg: AppTheme.matchaBrew.withValues(alpha: 0.1),
-                              border: AppTheme.matchaBrew.withValues(alpha: 0.25),
-                              textColor: AppTheme.matchaBrew,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      // WHAT'S INSIDE
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: borderCol),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "WHAT'S INSIDE",
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.9,
-                                color: secondaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _InsideRow(
-                              level: 'Basics',
-                              topics: skill.basicsTopics,
-                              dotColor: AppTheme.matchaBrew,
-                              primaryText: primaryText,
-                              secondaryText: secondaryText,
-                            ),
-                            const SizedBox(height: 10),
-                            _InsideRow(
-                              level: 'Core skills',
-                              topics: skill.coreTopics,
-                              dotColor: Colors.amber,
-                              primaryText: primaryText,
-                              secondaryText: secondaryText,
-                            ),
-                            const SizedBox(height: 10),
-                            _InsideRow(
-                              level: 'Advanced',
-                              topics: skill.advancedTopics,
-                              dotColor: Colors.deepOrangeAccent,
-                              primaryText: primaryText,
-                              secondaryText: secondaryText,
-                            ),
-                          ],
                         ),
                       ),
                       const SizedBox(height: 12),
 
-                      // Compact Highlight Line
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: _CheckLine(
-                          text: 'No pass or fail · Builds your personal ${skill.title} roadmap',
-                          textColor: secondaryText,
+                      // 2. What You'll Learn
+                      if (info != null) ...[
+                        _SubjectSectionCard(
+                          title: "WHAT YOU'LL LEARN",
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: info.whatYoullLearn.map((item) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      size: 16,
+                                      color: primaryText,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        item,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: primaryText,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 12),
+
+                        // 3. Key Concepts
+                        _SubjectSectionCard(
+                          title: 'KEY CONCEPTS',
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: info.keyConcepts
+                                .map((c) => _MetaPill(
+                                      label: c,
+                                      bg: pillBg,
+                                      border: borderCol,
+                                      textColor: primaryText,
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // 4. Real-World Applications
+                        _SubjectSectionCard(
+                          title: 'REAL-WORLD APPLICATIONS',
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: info.realWorldApplications
+                                .map((app) => _MetaPill(
+                                      label: app,
+                                      bg: pillBg,
+                                      border: borderCol,
+                                      textColor: primaryText,
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // 5. Career Opportunities
+                        _SubjectSectionCard(
+                          title: 'CAREER OPPORTUNITIES',
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: info.careerOpportunities.map((role) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 5),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '•  ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryText,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        role,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: primaryText,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // 6. Prerequisites
+                        _SubjectSectionCard(
+                          title: 'PREREQUISITES',
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Text(
+                            info.prerequisites,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: primaryText,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // 7. Why Learn This?
+                        _SubjectSectionCard(
+                          title: 'WHY LEARN ${skill.title.toUpperCase()}?',
+                          cardBg: cardBg,
+                          borderCol: borderCol,
+                          secondaryText: secondaryText,
+                          child: Text(
+                            info.whyLearn,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: primaryText,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        // Fallback Roadmap Topics if subject not in map
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: borderCol),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "WHAT'S INSIDE",
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.9,
+                                  color: secondaryText,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _InsideRow(
+                                level: 'Basics',
+                                topics: skill.basicsTopics,
+                                dotColor: AppTheme.matchaBrew,
+                                primaryText: primaryText,
+                                secondaryText: secondaryText,
+                              ),
+                              const SizedBox(height: 10),
+                              _InsideRow(
+                                level: 'Core skills',
+                                topics: skill.coreTopics,
+                                dotColor: Colors.amber,
+                                primaryText: primaryText,
+                                secondaryText: secondaryText,
+                              ),
+                              const SizedBox(height: 10),
+                              _InsideRow(
+                                level: 'Advanced',
+                                topics: skill.advancedTopics,
+                                dotColor: Colors.deepOrangeAccent,
+                                primaryText: primaryText,
+                                secondaryText: secondaryText,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -446,33 +564,61 @@ class _InsideRow extends StatelessWidget {
   }
 }
 
-class _CheckLine extends StatelessWidget {
-  final String text;
-  final Color textColor;
+class _SubjectSectionCard extends StatelessWidget {
+  final String title;
+  final Color cardBg;
+  final Color borderCol;
+  final Color secondaryText;
+  final Widget child;
 
-  const _CheckLine({required this.text, required this.textColor});
+  const _SubjectSectionCard({
+    required this.title,
+    required this.cardBg,
+    required this.borderCol,
+    required this.secondaryText,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Icon(
-          Icons.check_circle_rounded,
-          size: 18,
-          color: AppTheme.matchaBrew,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: textColor,
-            ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 10),
+            child: child,
           ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderCol),
         ),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: secondaryText,
+              ),
+            ),
+            const SizedBox(height: 10),
+            child,
+          ],
+        ),
+      ),
     );
   }
 }
