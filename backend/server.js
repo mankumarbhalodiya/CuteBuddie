@@ -608,6 +608,82 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 1b. GET /delete-account (Play Store Account & Data Deletion instructions page)
+    if (req.method === 'GET' && pathname === '/delete-account') {
+      return sendHtml(
+        res,
+        200,
+        `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CuteBuddie - Account &amp; Data Deletion</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px; color: #111; line-height: 1.6; }
+    h1, h2 { color: #111; }
+    .card { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 14px; padding: 20px; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <h1>CuteBuddie &ndash; Account &amp; Data Deletion</h1>
+  <p>You can permanently delete your <strong>CuteBuddie</strong> account or clear your learning data at any time.</p>
+  <div class="card">
+    <h2>Option 1: Delete Account in the App</h2>
+    <ol>
+      <li>Open the <strong>CuteBuddie</strong> app and sign in.</li>
+      <li>Go to <strong>Settings &rarr; Privacy &amp; Security &rarr; Delete Account</strong>.</li>
+      <li>Confirm deletion. Your account, profile, enrolled roadmaps, quiz results, and daily practice records are permanently deleted immediately.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Option 2: Clear Learning Data Without Deleting Your Account</h2>
+    <p>In the app, go to <strong>Settings &rarr; General &rarr; Clear Cache</strong> to erase enrolled roadmaps, quiz history, and daily practice data while keeping your login account active.</p>
+  </div>
+  <div class="card">
+    <h2>Option 3: Request Deletion via Email</h2>
+    <p>Send an email from your registered address to <a href="mailto:manbhalodiya22@gmail.com">manbhalodiya22@gmail.com</a> with subject <em>&ldquo;CuteBuddie Account Deletion Request&rdquo;</em>. Requests are processed within 7 days with zero additional retention.</p>
+  </div>
+</body>
+</html>`
+      );
+    }
+
+    // 1c. GET /privacy (Play Store Privacy Policy page)
+    if (req.method === 'GET' && pathname === '/privacy') {
+      return sendHtml(
+        res,
+        200,
+        `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CuteBuddie - Privacy Policy</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px; color: #111; line-height: 1.6; }
+    h1, h2 { color: #111; }
+  </style>
+</head>
+<body>
+  <h1>CuteBuddie Privacy Policy</h1>
+  <p>CuteBuddie (&ldquo;we&rdquo;, &ldquo;our&rdquo;) respects your privacy. This policy explains what data we collect and how it is used.</p>
+  <h2>Data We Collect</h2>
+  <ul>
+    <li><strong>Account Information:</strong> Name, email address, and user ID for authentication and account management.</li>
+    <li><strong>Learning Activity:</strong> Enrolled roadmaps, completed modules, quiz scores, and daily practice streaks to personalize your learning experience.</li>
+  </ul>
+  <h2>Data Security &amp; Sharing</h2>
+  <p>All data is transmitted over HTTPS. We do not sell or share your personal data with third-party advertisers.</p>
+  <h2>Data Deletion</h2>
+  <p>You can permanently delete your account inside the app under <strong>Settings &rarr; Privacy &amp; Security &rarr; Delete Account</strong>, or view instructions at <a href="/delete-account">/delete-account</a>.</p>
+  <h2>Contact</h2>
+  <p>Questions? Contact <a href="mailto:manbhalodiya22@gmail.com">manbhalodiya22@gmail.com</a>.</p>
+</body>
+</html>`
+      );
+    }
+
     // 2. POST /api/register
     if (req.method === 'POST' && pathname === '/api/register') {
       const { username, email, password, bio = '' } = await readBody(req);
