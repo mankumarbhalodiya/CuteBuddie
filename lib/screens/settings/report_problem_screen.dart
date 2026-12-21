@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/api_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
@@ -51,6 +52,9 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     super.dispose();
   }
 
+  static const MethodChannel _filesChannel =
+      MethodChannel('com.cutebuddie.app/files');
+
   Future<void> _submitReport() async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
@@ -75,12 +79,48 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       userName: profile.username,
     );
     if (!mounted) return;
-    setState(() => _submitting = false);
 
-    if (res['success'] == true) {
+    if (res['success'] == true && res['deliveredViaEmail'] == true) {
+      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Submitted to manbhalodiya22@gmail.com. Thank you!'),
+          content: Text(
+            _isFeedback
+                ? 'Thank you! Your feedback has been sent.'
+                : 'Thank you! Your problem report has been sent.',
+          ),
+          backgroundColor: AppTheme.matchaBrew,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      Navigator.pop(context);
+      return;
+    }
+
+    // Fallback to device mail app so the user's message still reaches support
+    bool openedMail = false;
+    try {
+      final result = await _filesChannel.invokeMethod<bool>('openMailto', {
+        'to': 'manbhalodiya22@gmail.com',
+        'subject': 'DevJourney ${widget.mode} - $_selectedCategory',
+        'body':
+            'From: ${profile.username} (${profile.email})\nCategory: $_selectedCategory\n\n$text',
+      });
+      openedMail = result == true;
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (openedMail || res['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isFeedback
+                ? 'Thank you! Your feedback is ready to send.'
+                : 'Thank you! Your report is ready to send.',
+          ),
           backgroundColor: AppTheme.matchaBrew,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -90,7 +130,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(res['error'] as String? ?? 'Could not submit right now.'),
+          content: const Text('Please email us at manbhalodiya22@gmail.com'),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -164,27 +204,6 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                   ),
                 ),
                 const SizedBox(height: 28),
-
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.matchaBrew.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.mail_outline_rounded, size: 18, color: AppTheme.matchaBrew),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Messages are delivered directly to manbhalodiya22@gmail.com',
-                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
 
                 SizedBox(
                   width: double.infinity,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../models/learning_preferences.dart';
 import '../../models/notification_settings.dart';
@@ -12,7 +13,6 @@ import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../auth/login_screen.dart';
-import '../explore/explore_screen.dart';
 import '../home/daily_questions_hub_screen.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
@@ -101,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Clear Cache?'),
         content: const Text(
-          'This clears temporary local caches and updates your database cache state. Your account and enrolled roadmaps will remain intact.',
+          'This will clear all your enrolled roadmaps, quiz history, and daily practice data while keeping you signed in.',
         ),
         actions: [
           TextButton(
@@ -111,15 +111,11 @@ class SettingsScreen extends StatelessWidget {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final synced = await SettingsService.instance.clearTemporaryCache();
+              await SettingsService.instance.clearTemporaryCache();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    synced
-                        ? 'Cache cleared and database updated'
-                        : 'Local cache cleared',
-                  ),
+                const SnackBar(
+                  content: Text('All data cleared successfully'),
                   backgroundColor: AppTheme.matchaBrew,
                   behavior: SnackBarBehavior.floating,
                 ),
@@ -134,7 +130,8 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildProfileAvatar(UserProfile profile, double radius, String initial) {
     final avatar = profile.avatarUrl.trim();
-    if (avatar.isNotEmpty &&
+    if (!kIsWeb &&
+        avatar.isNotEmpty &&
         !avatar.startsWith('preset:') &&
         !avatar.startsWith('http://') &&
         !avatar.startsWith('https://')) {
@@ -226,7 +223,7 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(dialogCtx);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Name updated in database'),
+                  content: Text('Name updated successfully'),
                   backgroundColor: AppTheme.matchaBrew,
                   behavior: SnackBarBehavior.floating,
                 ),
@@ -470,168 +467,72 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. TOP PROFILE CARD (REAL DATA ONLY)
+                // 1. TOP PROFILE CARD
                 ValueListenableBuilder(
                   valueListenable: SettingsService.instance.profileNotifier,
                   builder: (context, profile, _) {
-                    return ValueListenableBuilder(
-                      valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
-                      builder: (context, enrolledCourses, child) {
-                        final activeCourse = CourseTrackingService.instance.activeCourse;
-                        final hasSkill = activeCourse != null || profile.activeRoadmap.isNotEmpty;
-                        final skillName = activeCourse?.title ?? profile.activeRoadmap;
-                        final skillLevel = activeCourse?.quizLevel ?? 'Diagnostic Pending';
+                    final displayName = profile.username.trim().isNotEmpty
+                        ? profile.username
+                        : 'Cutebuddie Learner';
+                    final email = profile.email.trim().isNotEmpty
+                        ? profile.email
+                        : 'No email registered';
+                    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
 
-                        final displayName = profile.username.trim().isNotEmpty
-                            ? profile.username
-                            : 'Cutebuddie Learner';
-                        final email = profile.email.trim().isNotEmpty
-                            ? profile.email
-                            : 'No email registered';
-                        final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
+                    final theme = Theme.of(context);
+                    final isDark = theme.brightness == Brightness.dark;
+                    final primaryText = theme.colorScheme.onSurface;
+                    final secondaryText = isDark
+                        ? AppTheme.textSecondaryDark
+                        : AppTheme.textSecondary;
 
-                        final theme = Theme.of(context);
-                        final isDark = theme.brightness == Brightness.dark;
-                        final primaryText = theme.colorScheme.onSurface;
-                        final secondaryText = isDark
-                            ? AppTheme.textSecondaryDark
-                            : AppTheme.textSecondary;
-
-                        return Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isDark
-                                  ? AppTheme.borderDark
-                                  : AppTheme.borderLight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.matchaBrew.withValues(alpha: 0.04),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                    return Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: theme.cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isDark
+                              ? AppTheme.borderDark
+                              : AppTheme.borderLight,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.matchaBrew.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  _buildProfileAvatar(profile, 28, initial),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          displayName,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 17,
-                                            color: primaryText,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          email,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: secondaryText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          _buildProfileAvatar(profile, 28, initial),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  displayName,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 17,
+                                    color: primaryText,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Divider(
-                                height: 1,
-                                color: isDark
-                                    ? AppTheme.borderDark
-                                    : AppTheme.inputFill,
-                              ),
-                              const SizedBox(height: 14),
-
-                              // Real Skill & Level, or "No skill started yet"
-                              if (hasSkill) ...[
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            skillName,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
-                                              color: primaryText,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            skillLevel,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppTheme.matchaBrew,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                                      ),
-                                      child: const Text(
-                                        'View Profile',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: AppTheme.matchaBrew,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                 ),
-                              ] else ...[
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Text(
-                                      'No skill started yet',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: AppTheme.textSecondary,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                    ),
-                                    ElevatedButton(
-                                      onPressed: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(builder: (_) => const ExploreScreen()),
-                                      ),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppTheme.matchaBrew,
-                                        foregroundColor: AppTheme.white,
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                      ),
-                                      child: const Text('Explore Skills', style: TextStyle(fontSize: 12)),
-                                    ),
-                                  ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  email,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: secondaryText,
+                                  ),
                                 ),
                               ],
-                            ],
+                            ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -833,7 +734,7 @@ class SettingsScreen extends StatelessWidget {
                       ListTile(
                         leading: const Icon(Icons.menu_book_outlined, color: AppTheme.matchaBrew),
                         title: const Text('Enrolled Subjects', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text('Manage enrolled subjects & unenroll (syncs DB)', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        subtitle: const Text('Manage enrolled subjects & unenroll', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContinuousLearningLanguagesScreen())),
                       ),
@@ -1110,7 +1011,7 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.matchaBrew),
                     title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Verify current password & update DB', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('Update your account password', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecurityScreen())),
                   ),
@@ -1259,7 +1160,7 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.report_problem_outlined, color: AppTheme.matchaBrew),
                     title: const Text('Report a Problem', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Send directly to manbhalodiya22@gmail.com', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('Submit bugs or question corrections', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportProblemScreen(mode: 'Problem Report'))),
                   ),
@@ -1267,7 +1168,7 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.feedback_outlined, color: AppTheme.matchaBrew),
                     title: const Text('Send Feedback', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Send suggestions to manbhalodiya22@gmail.com', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('Share suggestions to improve the app', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportProblemScreen(mode: 'Feedback'))),
                   ),

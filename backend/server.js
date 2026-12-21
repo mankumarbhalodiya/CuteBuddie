@@ -1012,7 +1012,7 @@ function sendAppRedirect(res, targetUrl) {
       await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, uid]);
       return sendJson(res, 200, {
         success: true,
-        message: 'Password updated in database successfully.',
+        message: 'Password updated successfully.',
       });
     }
 
@@ -1070,29 +1070,40 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 200, {
         success: true,
         deliveredViaEmail,
-        recipient,
-        message: deliveredViaEmail
-          ? `Sent to ${recipient}`
-          : `Saved for ${recipient}`,
+        message: 'Thank you! Your message has been sent.',
       });
     }
 
-    // 3j. POST /api/cache/clear (Clears temporary cached data & updates DB state)
+    // 3j. POST /api/cache/clear (Clears all user learning/progress data & updates DB state)
     if (req.method === 'POST' && pathname === '/api/cache/clear') {
       const { userId = 1 } = await readBody(req).catch(() => ({}));
       const uid = parseInt(userId, 10);
       if (!requireAuth(req, res, uid)) return;
 
-      try {
-        await pool.query('DELETE FROM quiz_reports WHERE user_id = ?', [uid]);
-      } catch (_) {}
+      const queries = [
+        'DELETE rs FROM roadmap_stages rs JOIN roadmaps r ON r.id = rs.roadmap_id WHERE r.user_id = ?',
+        'DELETE FROM roadmaps WHERE user_id = ?',
+        'DELETE FROM user_skills WHERE user_id = ?',
+        'DELETE FROM assessment_results WHERE user_id = ?',
+        'DELETE FROM quiz_reports WHERE user_id = ?',
+        'DELETE FROM daily_question_attempts WHERE user_id = ?',
+        'DELETE FROM daily_streaks WHERE user_id = ?',
+        'DELETE FROM user_badges WHERE user_id = ?',
+        'DELETE FROM projects WHERE user_id = ?',
+        'DELETE FROM learning_progress WHERE user_id = ?',
+      ];
+      for (const q of queries) {
+        try {
+          await pool.query(q, [uid]);
+        } catch (_) {}
+      }
       try {
         await pool.query('UPDATE user_settings SET updated_at = NOW() WHERE user_id = ?', [uid]);
       } catch (_) {}
 
       return sendJson(res, 200, {
         success: true,
-        message: 'Cache cleared and database updated.',
+        message: 'All cached data cleared.',
       });
     }
 

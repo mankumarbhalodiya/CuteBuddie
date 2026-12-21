@@ -253,18 +253,41 @@ class SettingsService {
     } catch (_) {}
   }
 
-  /// Clears temporary local caches and updates the database cache state.
+  /// Clears all learning/roadmap/quiz/daily practice data locally and in the backend database.
   Future<bool> clearTemporaryCache() async {
+    final coursesToRemove = List.of(CourseTrackingService.instance.enrolledCourses);
     try {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
     } catch (_) {}
     try {
+      CourseTrackingService.instance.clearAllCourses();
       AssessmentService.instance.clearHistory();
+      await DailyPracticeService.instance.clearAllLocalPractice();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('quiz_pdf_reports_v1');
+      final currentProfile = _profileNotifier.value;
+      final clearedProfile = currentProfile.copyWith(
+        selectedSkills: const [],
+        activeRoadmap: '',
+      );
+      _repository.updateUserProfile(clearedProfile);
+      _profileNotifier.value = clearedProfile;
+      ApiService.instance.updateUserProfile(clearedProfile);
+      recalculateLearningLevel();
     } catch (_) {}
-    return await ApiService.instance.clearServerCache();
+
+    final clearedServer = await ApiService.instance.clearServerCache();
+    if (!clearedServer && coursesToRemove.isNotEmpty) {
+      // Fallback to existing DELETE /api/roadmaps if /api/cache/clear is not yet deployed
+      for (final c in coursesToRemove) {
+        await ApiService.instance.unenrollCourse(
+          courseId: c.id,
+          title: c.title,
+        );
+      }
+    }
+    return clearedServer;
   }
 
   void deleteLocalAccountData() {

@@ -99,7 +99,7 @@ class SecurityScreen extends StatelessWidget {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(res['message'] ?? 'Password updated in database'),
+                                  content: const Text('Password updated successfully'),
                                   backgroundColor: AppTheme.matchaBrew,
                                   behavior: SnackBarBehavior.floating,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -152,7 +152,7 @@ class SecurityScreen extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.matchaBrew),
                       title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: const Text('Verify current password & update in database', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      subtitle: const Text('Verify current password & update', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                       onTap: () => _showChangePasswordDialog(context),
                     ),
@@ -176,7 +176,7 @@ class SecurityScreen extends StatelessWidget {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Your current password is verified against the database before any password update is saved.',
+                        'Your current password is verified before any password update is saved.',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.45),
                       ),
                     ),

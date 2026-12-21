@@ -204,6 +204,23 @@ class DailyPracticeService extends ChangeNotifier {
 
   List<DailySubjectPractice> get subjectPractices => _subjects.values.toList();
 
+  Future<void> clearAllLocalPractice() async {
+    _subjects.clear();
+    _activityByDate.clear();
+    _submittedByDateAndSubject.clear();
+    _badges.clear();
+    _currentStreak = 0;
+    _longestStreak = 0;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefsActivityKey);
+      await prefs.remove(_prefsAttemptsKey);
+      await prefs.remove(_prefsBadgesKey);
+      await prefs.remove(_prefsLongestKey);
+    } catch (_) {}
+  }
+
   DailySubjectPractice ensurePracticeForCourse(EnrolledCourse course) {
     final key = course.title.toLowerCase();
     final existing = _subjects[key];

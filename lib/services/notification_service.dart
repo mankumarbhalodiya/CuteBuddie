@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
@@ -46,6 +47,7 @@ class NotificationService {
 
   Timer? _schedulerTimer;
   String? _lastDailyReminderDateKey;
+  final Map<String, DateTime> _recentNotifyTimes = {};
 
   Future<void> init() async {
     startScheduler();
@@ -105,6 +107,10 @@ class NotificationService {
   }
 
   void _checkScheduledReminders() {
+    // On Android, DailyReminderReceiver handles the scheduled daily notification
+    // so we avoid firing duplicate notifications from the Dart timer.
+    if (!kIsWeb) return;
+
     final now = DateTime.now();
     final todayKey = '${now.year}-${now.month}-${now.day}';
     if (_lastDailyReminderDateKey == todayKey) return;
@@ -115,19 +121,14 @@ class NotificationService {
 
     if (nowMinutes >= targetMinutes && nowMinutes <= targetMinutes + 5) {
       _lastDailyReminderDateKey = todayKey;
-      if (s.learningReminders) {
+      if (s.learningReminders || s.dailyReminder) {
         notify(
-          category: AppNotificationCategory.learningReminder,
-          title: 'Daily Learning Reminder',
+          category: s.dailyReminder
+              ? AppNotificationCategory.dailyQuestion
+              : AppNotificationCategory.learningReminder,
+          title: 'DevJourney Daily Reminder',
           body:
-              'Time for your ${SettingsService.instance.learningPreferences.dailyLearningTime} study session!',
-        );
-      }
-      if (s.dailyReminder) {
-        notify(
-          category: AppNotificationCategory.dailyQuestion,
-          title: 'Daily Questions Ready',
-          body: 'Your daily practice questions are waiting. Keep your streak alive!',
+              'Time for your ${SettingsService.instance.learningPreferences.dailyLearningTime} study session & daily questions!',
         );
       }
     }
@@ -154,18 +155,26 @@ class NotificationService {
   }) {
     if (!force && !isCategoryEnabled(category)) return;
 
+    final dedupKey = '${category.name}::$title';
+    final now = DateTime.now();
+    final last = _recentNotifyTimes[dedupKey];
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _recentNotifyTimes[dedupKey] = now;
+
     final item = AppNotificationItem(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: now.microsecondsSinceEpoch.toString(),
       category: category,
       title: title,
       body: body,
-      timestamp: DateTime.now(),
+      timestamp: now,
     );
     historyNotifier.value = [item, ...historyNotifier.value.take(29)];
 
-    // Also post a real Android system notification (works in notification shade / background)
+    // Use a stable ID per category so Android updates instead of stacking duplicates
     _notifChannel.invokeMethod('showNow', {
-      'id': DateTime.now().millisecondsSinceEpoch % 100000,
+      'id': 100 + category.index,
       'title': title,
       'body': body,
     }).catchError((_) => null);

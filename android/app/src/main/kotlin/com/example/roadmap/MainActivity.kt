@@ -47,6 +47,23 @@ class MainActivity : FlutterActivity() {
                         result.success(pendingCallbackUrl)
                         pendingCallbackUrl = null
                     }
+                    "openMailto" -> {
+                        val to = call.argument<String>("to") ?: "manbhalodiya22@gmail.com"
+                        val subject = call.argument<String>("subject") ?: ""
+                        val body = call.argument<String>("body") ?: ""
+                        val mailUri = Uri.parse(
+                            "mailto:${Uri.encode(to)}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}"
+                        )
+                        val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(mailIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -119,6 +136,23 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "openMailto" -> {
+                        val to = call.argument<String>("to") ?: "manbhalodiya22@gmail.com"
+                        val subject = call.argument<String>("subject") ?: ""
+                        val body = call.argument<String>("body") ?: ""
+                        val mailUri = Uri.parse(
+                            "mailto:${Uri.encode(to)}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}"
+                        )
+                        val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(mailIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -177,6 +211,23 @@ class MainActivity : FlutterActivity() {
                             DailyReminderReceiver.cancelDailyAlarm(this@MainActivity)
                         }
                         result.success(true)
+                    }
+                    "openMailto" -> {
+                        val to = call.argument<String>("to") ?: "manbhalodiya22@gmail.com"
+                        val subject = call.argument<String>("subject") ?: ""
+                        val body = call.argument<String>("body") ?: ""
+                        val mailUri = Uri.parse(
+                            "mailto:${Uri.encode(to)}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}"
+                        )
+                        val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(mailIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }

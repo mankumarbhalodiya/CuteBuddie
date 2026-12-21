@@ -59,6 +59,12 @@ class AppLogo extends StatelessWidget {
       return logoBox;
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final defaultCuteColor =
+        isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimary;
+    final buddieColor =
+        isDark ? AppTheme.matchaDarkAccent : AppTheme.matchaBrew;
+
     Widget titleText = RichText(
       text: TextSpan(
         children: [
@@ -67,7 +73,7 @@ class AppLogo extends StatelessWidget {
             style: TextStyle(
               fontSize: isHero ? 32 : 20,
               fontWeight: FontWeight.w800,
-              color: textColor ?? AppTheme.textPrimary,
+              color: textColor ?? defaultCuteColor,
               letterSpacing: -0.4,
             ),
           ),
@@ -76,7 +82,7 @@ class AppLogo extends StatelessWidget {
             style: TextStyle(
               fontSize: isHero ? 32 : 20,
               fontWeight: FontWeight.w800,
-              color: AppTheme.matchaBrew,
+              color: buddieColor,
               letterSpacing: -0.4,
             ),
           ),
