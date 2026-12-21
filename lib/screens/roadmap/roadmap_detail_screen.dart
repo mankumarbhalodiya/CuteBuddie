@@ -3,9 +3,11 @@ import '../../models/course_roadmap.dart';
 import '../../models/skill_data.dart';
 import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
+import '../../services/quiz_report_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../assessment/quiz_screen.dart';
+import 'quiz_pdf_viewer_screen.dart';
 import 'language_resources_screen.dart';
 
 class RoadmapDetailScreen extends StatefulWidget {
@@ -307,33 +309,83 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Diagnostic Quiz Button
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _startQuiz(context, course),
-                            icon: const Icon(Icons.quiz_outlined, size: 18),
-                            label: Text(
-                              course.quizScore != null
-                                  ? 'Retake Diagnostic Quiz'
-                                  : 'Take Diagnostic Quiz',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
+                    // Diagnostic Quiz / Quiz PDF Button (no retake once completed)
+                    Builder(
+                      builder: (context) {
+                        final savedReport = QuizReportService.instance
+                            .getReportForSubject(course.title);
+                        final hasQuiz =
+                            course.quizScore != null || savedReport != null;
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  if (hasQuiz) {
+                                    final report = savedReport ??
+                                        QuizPdfReport(
+                                          subjectName: course.title,
+                                          category: course.category,
+                                          scorePercentage:
+                                              course.quizScore ?? 0,
+                                          earnedPoints:
+                                              course.quizEarnedPoints ?? 0,
+                                          totalPoints:
+                                              course.quizTotalPoints ?? 15,
+                                          level:
+                                              course.quizLevel ?? 'Beginner',
+                                          completedAt:
+                                              course.quizCompletedAt ??
+                                                  DateTime.now(),
+                                          items: const [],
+                                        );
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            QuizPdfViewerScreen(report: report),
+                                      ),
+                                    );
+                                  } else {
+                                    _startQuiz(context, course);
+                                  }
+                                },
+                                icon: Icon(
+                                  hasQuiz
+                                      ? Icons.picture_as_pdf_rounded
+                                      : Icons.quiz_outlined,
+                                  size: 18,
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                ),
+                                label: Text(
+                                  hasQuiz
+                                      ? 'View Quiz PDF'
+                                      : 'Take Diagnostic Quiz',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  side: BorderSide(
+                                    color:
+                                        Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
                               ),
                             ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.matchaBrew,
-                              side: const BorderSide(color: AppTheme.matchaBrew),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 24),
 

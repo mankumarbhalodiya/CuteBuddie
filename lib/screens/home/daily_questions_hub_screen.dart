@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/course_tracking_service.dart';
 import '../../services/daily_practice_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
@@ -73,10 +74,19 @@ class DailyQuestionsHubScreen extends StatelessWidget {
       body: AmbientBackground(
         child: SafeArea(
           child: ListenableBuilder(
-            listenable: DailyPracticeService.instance,
+            listenable: Listenable.merge([
+              CourseTrackingService.instance.enrolledCoursesNotifier,
+              DailyPracticeService.instance,
+            ]),
             builder: (context, _) {
               final dp = DailyPracticeService.instance;
-              final practices = dp.subjectPractices;
+              final enrolledCourses =
+                  CourseTrackingService.instance.enrolledCoursesNotifier.value;
+              final practices = enrolledCourses.isNotEmpty
+                  ? enrolledCourses
+                      .map((c) => dp.ensurePracticeForCourse(c))
+                      .toList()
+                  : dp.subjectPractices;
               final badges = dp.earnedBadges;
 
               return SingleChildScrollView(
@@ -294,19 +304,21 @@ class DailyQuestionsHubScreen extends StatelessWidget {
                                 width: double.infinity,
                                 height: 44,
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            DailyPracticeQuestionScreen(
-                                          subjectTitle: subj.subjectTitle,
-                                        ),
-                                      ),
-                                    );
-                                  },
+                                  onPressed: subj.attemptedCount >= subj.totalCount
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  DailyPracticeQuestionScreen(
+                                                subjectTitle: subj.subjectTitle,
+                                              ),
+                                            ),
+                                          );
+                                        },
                                   child: Text(
                                     subj.attemptedCount >= subj.totalCount
-                                        ? 'Review Quiz'
+                                        ? 'Completed Today ✓'
                                         : 'Start Quiz',
                                     style: const TextStyle(
                                       fontSize: 14,

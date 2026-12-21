@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../models/assessment_result.dart';
 import '../../models/skill_data.dart';
-import '../../services/assessment_service.dart';
 import '../../services/course_tracking_service.dart';
+import '../../services/quiz_report_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../main_nav_container.dart';
 import '../roadmap/language_resources_screen.dart';
+import '../roadmap/quiz_pdf_viewer_screen.dart';
 import '../roadmap/roadmap_detail_screen.dart';
-import 'quiz_screen.dart';
 
 class AssessmentResultScreen extends StatelessWidget {
   final AssessmentResult result;
@@ -561,15 +561,26 @@ class AssessmentResultScreen extends StatelessWidget {
                     },
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: AppTheme.matchaBrew,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('View Personalized Roadmap',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                        SizedBox(width: 8),
-                        Icon(Icons.alt_route_rounded, size: 20),
+                        Text(
+                          'View Personalized Roadmap',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.alt_route_rounded,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       ],
                     ),
                   ),
@@ -582,20 +593,26 @@ class AssessmentResultScreen extends StatelessWidget {
                     onPressed: () => _showResourcesModal(context),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      side: const BorderSide(color: AppTheme.matchaBrew),
+                      side: BorderSide(color: Theme.of(context).colorScheme.onSurface),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('View Learning Resources',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.matchaBrew,
-                            )),
-                        SizedBox(width: 8),
-                        Icon(Icons.library_books_rounded, size: 20, color: AppTheme.matchaBrew),
+                        Text(
+                          'View Learning Resources',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.library_books_rounded,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ],
                     ),
                   ),
@@ -604,26 +621,46 @@ class AssessmentResultScreen extends StatelessWidget {
 
                 SizedBox(
                   width: double.infinity,
-                  child: TextButton.icon(
+                  child: OutlinedButton.icon(
                     onPressed: () {
-                      final assessment = AssessmentService.instance
-                          .getAssessment(result.skillTitle, result.skillCategory, questionCount: 15);
-                      Navigator.of(context).pushReplacement(
+                      final report = QuizReportService.instance
+                              .getReportForSubject(result.skillTitle) ??
+                          QuizPdfReport(
+                            subjectName: result.skillTitle,
+                            category: result.skillCategory,
+                            scorePercentage: result.percentage.toInt(),
+                            earnedPoints: result.earnedPoints,
+                            totalPoints: result.totalPoints,
+                            level: result.level.displayName,
+                            completedAt: result.completedAt,
+                            items: const [],
+                          );
+                      Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => QuizScreen(
-                            assessment: assessment,
-                            basicInfo: result.basicInfo,
-                          ),
+                          builder: (_) => QuizPdfViewerScreen(report: report),
                         ),
                       );
                     },
-                    icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-                    label: const Text(
-                      'Retake Assessment',
+                    icon: Icon(
+                      Icons.picture_as_pdf_rounded,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    label: Text(
+                      'View Quiz PDF',
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                   ),

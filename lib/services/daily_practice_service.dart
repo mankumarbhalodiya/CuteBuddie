@@ -203,6 +203,20 @@ class DailyPracticeService extends ChangeNotifier {
       _activityByDate.values.fold(0, (sum, a) => sum + a.totalAttempts);
 
   List<DailySubjectPractice> get subjectPractices => _subjects.values.toList();
+
+  DailySubjectPractice ensurePracticeForCourse(EnrolledCourse course) {
+    final key = course.title.toLowerCase();
+    final existing = _subjects[key];
+    if (existing != null && existing.questions.isNotEmpty) {
+      return existing;
+    }
+    final built = _buildLocalSubjectPractice(
+      course,
+      formatLocalDate(DateTime.now()),
+    );
+    _subjects[key] = built;
+    return built;
+  }
   List<AchievementBadge> get earnedBadges => _badges.values.toList()
     ..sort((a, b) => a.milestoneDays.compareTo(b.milestoneDays));
   Map<String, DailyActivitySummary> get activityByDate =>

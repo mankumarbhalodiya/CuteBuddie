@@ -297,6 +297,7 @@ class CourseTrackingService {
     }
 
     final synced = <EnrolledCourse>[];
+    final seenTitles = <String>{};
     for (final row in rows) {
       final title = ((row['title'] as String?) ?? '').trim();
       final langName = ((row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python').trim();
@@ -309,6 +310,11 @@ class CourseTrackingService {
         }
         continue;
       }
+      final dedupKey = (title.isNotEmpty ? title : langName).toLowerCase().trim();
+      if (seenTitles.contains(dedupKey)) {
+        continue;
+      }
+      seenTitles.add(dedupKey);
       final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
       final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
       final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();

@@ -87,28 +87,28 @@ class _HomeTabState extends State<HomeTab> {
       accent: Color(0xFFD97706),
     ),
     _PopularTrack(
-      displayName: 'Data Science',
-      skillQuery: 'Data Science',
-      subtitle: 'ML & analytics',
+      displayName: 'SQL',
+      skillQuery: 'SQL',
+      subtitle: 'Databases & queries',
       lessonsLabel: '26 lessons',
       category: 'Data',
       domain: 'AI & Data Science',
-      icon: Icons.analytics_rounded,
+      icon: Icons.storage_rounded,
       accent: Colors.teal,
     ),
     _PopularTrack(
-      displayName: 'Generative AI',
-      skillQuery: 'Generative AI',
-      subtitle: 'LLMs & prompts',
-      lessonsLabel: '22 lessons',
+      displayName: 'Business Analytics',
+      skillQuery: 'Business Analytics',
+      subtitle: 'Data & insights',
+      lessonsLabel: '24 lessons',
       category: 'Data',
       domain: 'AI & Data Science',
-      icon: Icons.auto_awesome_rounded,
+      icon: Icons.analytics_rounded,
       accent: Colors.deepPurpleAccent,
     ),
     _PopularTrack(
       displayName: 'Flutter Developer',
-      skillQuery: 'Flutter',
+      skillQuery: 'Flutter Developer',
       subtitle: 'iOS & Android',
       lessonsLabel: '34 lessons',
       category: 'Programming',
@@ -117,9 +117,9 @@ class _HomeTabState extends State<HomeTab> {
       accent: Colors.blueAccent,
     ),
     _PopularTrack(
-      displayName: 'Cloud & DevOps',
-      skillQuery: 'DevOps',
-      subtitle: 'Docker & AWS',
+      displayName: 'Cloud Computing',
+      skillQuery: 'Cloud Computing',
+      subtitle: 'Cloud & servers',
       lessonsLabel: '24 lessons',
       category: 'Web',
       domain: 'Cloud & Security',
@@ -127,9 +127,9 @@ class _HomeTabState extends State<HomeTab> {
       accent: Colors.indigo,
     ),
     _PopularTrack(
-      displayName: 'UI/UX Design',
-      skillQuery: 'UI/UX',
-      subtitle: 'Figma & systems',
+      displayName: 'CSS',
+      skillQuery: 'CSS',
+      subtitle: 'Responsive UI',
       lessonsLabel: '20 lessons',
       category: 'Web',
       domain: 'UI/UX & Product',
@@ -335,7 +335,7 @@ class _HomeTabState extends State<HomeTab> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Material(
-                            color: AppTheme.eclipse,
+                            color: primaryText,
                             borderRadius: BorderRadius.circular(14),
                             child: InkWell(
                               onTap: widget.onNavigateToRoadmap,
@@ -345,9 +345,9 @@ class _HomeTabState extends State<HomeTab> {
                                     horizontal: 14, vertical: 11),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.play_circle_fill_rounded,
-                                      color: AppTheme.almond,
+                                      color: isDark ? AppTheme.matchaBrew : AppTheme.white,
                                       size: 20,
                                     ),
                                     const SizedBox(width: 10),
@@ -356,19 +356,19 @@ class _HomeTabState extends State<HomeTab> {
                                         'Continue ${active.languageName} · ${active.progressPercentage}%',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: AppTheme.white,
+                                          color: isDark ? AppTheme.matchaBrew : AppTheme.white,
                                         ),
                                       ),
                                     ),
-                                    const Text(
+                                    Text(
                                       'Resume →',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: AppTheme.almond,
+                                        color: isDark ? AppTheme.matchaBrew : AppTheme.white,
                                       ),
                                     ),
                                   ],
@@ -420,6 +420,14 @@ class _HomeTabState extends State<HomeTab> {
                                   height: 48,
                                   child: ElevatedButton.icon(
                                     onPressed: widget.onNavigateToExplore,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: theme.colorScheme.primary,
+                                      foregroundColor: theme.colorScheme.onPrimary,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                        horizontal: 16,
+                                      ),
+                                    ),
                                     icon: const Icon(Icons.explore_rounded, size: 18),
                                     label: const Text(
                                       'Explore Subjects',
@@ -536,6 +544,14 @@ class _HomeTabState extends State<HomeTab> {
                                               ),
                                             );
                                           },
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: theme.colorScheme.primary,
+                                            foregroundColor: theme.colorScheme.onPrimary,
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                              horizontal: 16,
+                                            ),
+                                          ),
                                           icon: const Icon(Icons.quiz_rounded, size: 18),
                                           label: const Text(
                                             'Open Daily Questions',
@@ -616,12 +632,12 @@ class _HomeTabState extends State<HomeTab> {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                           ),
-                          child: const Text(
+                          child: Text(
                             'See all →',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.matchaBrew,
+                              color: primaryText,
                             ),
                           ),
                         ),
@@ -642,18 +658,18 @@ class _HomeTabState extends State<HomeTab> {
                               selected: selected,
                               onSelected: (_) =>
                                   setState(() => _selectedCategory = cat),
-                              selectedColor: AppTheme.eclipse,
+                              selectedColor: primaryText,
                               backgroundColor: cardBg,
                               labelStyle: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: selected
-                                    ? AppTheme.white
+                                    ? (isDark ? AppTheme.matchaBrew : AppTheme.white)
                                     : primaryText,
                               ),
                               side: BorderSide(
                                 color: selected
-                                    ? AppTheme.eclipse
+                                    ? primaryText
                                     : borderCol,
                               ),
                             ),
@@ -699,7 +715,7 @@ class _HomeTabState extends State<HomeTab> {
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: isDomainMatch
-                                      ? track.accent.withValues(alpha: 0.45)
+                                      ? primaryText.withValues(alpha: 0.4)
                                       : borderCol,
                                   width: isDomainMatch ? 1.3 : 1,
                                 ),
@@ -710,14 +726,14 @@ class _HomeTabState extends State<HomeTab> {
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color:
-                                          track.accent.withValues(alpha: 0.14),
+                                      color: chipFill,
                                       borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: borderCol),
                                     ),
                                     child: Icon(
                                       track.icon,
                                       size: 22,
-                                      color: track.accent,
+                                      color: primaryText,
                                     ),
                                   ),
                                   const SizedBox(width: 14),
@@ -749,8 +765,7 @@ class _HomeTabState extends State<HomeTab> {
                                               ),
                                               decoration: BoxDecoration(
                                                 color: isDomainMatch
-                                                    ? track.accent
-                                                        .withValues(alpha: 0.12)
+                                                    ? primaryText
                                                     : chipFill,
                                                 borderRadius:
                                                     BorderRadius.circular(20),
@@ -763,7 +778,7 @@ class _HomeTabState extends State<HomeTab> {
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
                                                   color: isDomainMatch
-                                                      ? track.accent
+                                                      ? (isDark ? AppTheme.matchaBrew : AppTheme.white)
                                                       : secondaryText,
                                                 ),
                                               ),
@@ -829,12 +844,7 @@ class _HomeTabState extends State<HomeTab> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              AppTheme.almond.withValues(alpha: isDark ? 0.16 : 0.35),
-                              AppTheme.matchaBrew.withValues(alpha: 0.12),
-                            ],
-                          ),
+                          color: isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: borderCol),
                         ),
@@ -845,10 +855,11 @@ class _HomeTabState extends State<HomeTab> {
                               decoration: BoxDecoration(
                                 color: cardBg,
                                 borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: borderCol),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.star_rounded,
-                                color: Colors.amber,
+                                color: primaryText,
                                 size: 20,
                               ),
                             ),

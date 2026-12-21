@@ -321,7 +321,7 @@ void main() {
       expect(find.text('Specialization Tracks (roadmap.sh)'), findsNothing);
       expect(find.text('View Personalized Roadmap'), findsOneWidget);
       expect(find.text('View Learning Resources'), findsOneWidget);
-      expect(find.text('Retake Assessment'), findsOneWidget);
+      expect(find.text('Retake Assessment'), findsNothing);
     });
 
     test('SkillTrackService: Returns 3 comprehensive roadmap.sh tracks for skills', () {

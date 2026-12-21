@@ -175,6 +175,23 @@ async function ensureDailyPracticeTables() {
       INDEX idx_uab_user (user_id)
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS quiz_reports (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      skill_id INT NOT NULL,
+      subject_name VARCHAR(160) NOT NULL,
+      score_percentage INT NOT NULL DEFAULT 0,
+      earned_points INT NOT NULL DEFAULT 0,
+      total_points INT NOT NULL DEFAULT 0,
+      level_name VARCHAR(40) NOT NULL DEFAULT 'Beginner',
+      report_json LONGTEXT NOT NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_qr_user_skill (user_id, skill_id),
+      INDEX idx_qr_user (user_id)
+    )
+  `);
 }
 
 function toIsoDateOnly(val) {
@@ -1488,7 +1505,8 @@ function sendAppRedirect(res, targetUrl) {
 
       const subjectsPayload = [];
       for (const rm of roadmaps) {
-        const subjectId = rm.skill_id;
+        const subjectId =
+          rm.skill_id || (await resolveSkillId(null, rm.title, rm.category || 'General'));
         if (!subjectId) continue;
 
         const [stages] = await pool.query(
@@ -1829,6 +1847,66 @@ function sendAppRedirect(res, targetUrl) {
       });
 
       return sendJson(res, 200, { month, days });
+    }
+
+    // 24. POST /api/assessments/report (save generated Quiz PDF report data to TiDB)
+    if (req.method === 'POST' && pathname === '/api/assessments/report') {
+      const body = await readBody(req);
+      const userId = parseInt(body.userId || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+
+      const subjectName = String(body.subjectName || '').trim();
+      if (!subjectName) {
+        return sendJson(res, 400, { error: 'subjectName is required' });
+      }
+      const skillId = await resolveSkillId(body.skillId, subjectName, body.category || 'General');
+      if (!skillId) {
+        return sendJson(res, 400, { error: 'Could not resolve skillId' });
+      }
+
+      await pool.query(
+        `INSERT INTO quiz_reports
+         (user_id, skill_id, subject_name, score_percentage, earned_points, total_points, level_name, report_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           subject_name = VALUES(subject_name),
+           score_percentage = VALUES(score_percentage),
+           earned_points = VALUES(earned_points),
+           total_points = VALUES(total_points),
+           level_name = VALUES(level_name),
+           report_json = VALUES(report_json)`,
+        [
+          userId,
+          skillId,
+          subjectName,
+          Number(body.scorePercentage || 0),
+          Number(body.earnedPoints || 0),
+          Number(body.totalPoints || 0),
+          String(body.level || 'Beginner'),
+          JSON.stringify(body.report || {}),
+        ]
+      );
+      return sendJson(res, 200, { success: true });
+    }
+
+    // 25. GET /api/assessments/report?userId=...&subjectName=...
+    if (req.method === 'GET' && pathname === '/api/assessments/report') {
+      const userId = parseInt(url.searchParams.get('userId') || '1', 10);
+      if (!requireAuth(req, res, userId)) return;
+      const subjectName = (url.searchParams.get('subjectName') || '').trim();
+      if (!subjectName) {
+        const [rows] = await pool.query(
+          'SELECT subject_name, score_percentage, earned_points, total_points, level_name, report_json, updated_at FROM quiz_reports WHERE user_id = ? ORDER BY updated_at DESC',
+          [userId]
+        );
+        return sendJson(res, 200, rows);
+      }
+      const [rows] = await pool.query(
+        'SELECT subject_name, score_percentage, earned_points, total_points, level_name, report_json, updated_at FROM quiz_reports WHERE user_id = ? AND LOWER(subject_name) = LOWER(?) LIMIT 1',
+        [userId, subjectName]
+      );
+      if (rows.length === 0) return sendJson(res, 404, { error: 'Report not found' });
+      return sendJson(res, 200, rows[0]);
     }
 
     return sendJson(res, 404, { error: 'Endpoint not found' });

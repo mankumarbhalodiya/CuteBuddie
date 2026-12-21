@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/course_roadmap.dart';
 import '../../models/skill_data.dart';
 import '../../models/subject_info_data.dart';
 import '../../services/assessment_service.dart';
@@ -6,6 +7,7 @@ import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../roadmap/roadmap_detail_screen.dart';
+import '../roadmap/subject_roadmap_detail_screen.dart';
 import 'quiz_screen.dart';
 
 class SkillInfoScreen extends StatelessWidget {
@@ -158,11 +160,11 @@ class SkillInfoScreen extends StatelessWidget {
                       // Domain tag
                       Text(
                         skill.category.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.0,
-                          color: AppTheme.matchaBrew,
+                          color: secondaryText,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -193,9 +195,12 @@ class SkillInfoScreen extends StatelessWidget {
                       // 1. Overview
                       _SubjectSectionCard(
                         title: 'OVERVIEW',
+                        icon: Icons.auto_stories_rounded,
                         cardBg: cardBg,
                         borderCol: borderCol,
                         secondaryText: secondaryText,
+                        pillBg: pillBg,
+                        primaryText: primaryText,
                         child: Text(
                           info?.overview ?? skill.description,
                           style: TextStyle(
@@ -211,23 +216,26 @@ class SkillInfoScreen extends StatelessWidget {
                       if (info != null) ...[
                         _SubjectSectionCard(
                           title: "WHAT YOU'LL LEARN",
+                          icon: Icons.checklist_rounded,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
+                          pillBg: pillBg,
+                          primaryText: primaryText,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: info.whatYoullLearn.map((item) {
                               return Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.only(bottom: 7),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
-                                      Icons.check_circle_outline_rounded,
+                                      Icons.check_circle_rounded,
                                       size: 16,
                                       color: primaryText,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 9),
                                     Expanded(
                                       child: Text(
                                         item,
@@ -249,14 +257,18 @@ class SkillInfoScreen extends StatelessWidget {
                         // 3. Key Concepts
                         _SubjectSectionCard(
                           title: 'KEY CONCEPTS',
+                          icon: Icons.hub_outlined,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
+                          pillBg: pillBg,
+                          primaryText: primaryText,
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: info.keyConcepts
-                                .map((c) => _MetaPill(
+                                .map((c) => _IconChip(
+                                      icon: Icons.bolt_rounded,
                                       label: c,
                                       bg: pillBg,
                                       border: borderCol,
@@ -270,14 +282,18 @@ class SkillInfoScreen extends StatelessWidget {
                         // 4. Real-World Applications
                         _SubjectSectionCard(
                           title: 'REAL-WORLD APPLICATIONS',
+                          icon: Icons.public_rounded,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
+                          pillBg: pillBg,
+                          primaryText: primaryText,
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: info.realWorldApplications
-                                .map((app) => _MetaPill(
+                                .map((app) => _IconChip(
+                                      icon: Icons.arrow_outward_rounded,
                                       label: app,
                                       bg: pillBg,
                                       border: borderCol,
@@ -291,38 +307,24 @@ class SkillInfoScreen extends StatelessWidget {
                         // 5. Career Opportunities
                         _SubjectSectionCard(
                           title: 'CAREER OPPORTUNITIES',
+                          icon: Icons.work_outline_rounded,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: info.careerOpportunities.map((role) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '•  ',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: primaryText,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        role,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: primaryText,
-                                          height: 1.35,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
+                          pillBg: pillBg,
+                          primaryText: primaryText,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: info.careerOpportunities
+                                .map((role) => _IconChip(
+                                      icon: Icons.badge_outlined,
+                                      label: role,
+                                      bg: pillBg,
+                                      border: borderCol,
+                                      textColor: primaryText,
+                                    ))
+                                .toList(),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -330,9 +332,12 @@ class SkillInfoScreen extends StatelessWidget {
                         // 6. Prerequisites
                         _SubjectSectionCard(
                           title: 'PREREQUISITES',
+                          icon: Icons.school_outlined,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
+                          pillBg: pillBg,
+                          primaryText: primaryText,
                           child: Text(
                             info.prerequisites,
                             style: TextStyle(
@@ -347,9 +352,12 @@ class SkillInfoScreen extends StatelessWidget {
                         // 7. Why Learn This?
                         _SubjectSectionCard(
                           title: 'WHY LEARN ${skill.title.toUpperCase()}?',
+                          icon: Icons.lightbulb_outline_rounded,
                           cardBg: cardBg,
                           borderCol: borderCol,
                           secondaryText: secondaryText,
+                          pillBg: pillBg,
+                          primaryText: primaryText,
                           child: Text(
                             info.whyLearn,
                             style: TextStyle(
@@ -414,92 +422,97 @@ class SkillInfoScreen extends StatelessWidget {
                 ),
               ),
 
-              // Bottom CTA Bar
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  border: Border(top: BorderSide(color: borderCol)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: () => _startQuiz(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.matchaBrew,
-                          foregroundColor: AppTheme.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: const Text(
-                          'Start the quiz →',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
+              // Bottom CTA Bar (Show Roadmap if already enrolled; Quiz/Skip otherwise)
+              ValueListenableBuilder<List<EnrolledCourse>>(
+                valueListenable:
+                    CourseTrackingService.instance.enrolledCoursesNotifier,
+                builder: (context, _, _) {
+                  final enrolledCourse =
+                      CourseTrackingService.instance.getEnrolledCourse(skill.title);
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      border: Border(top: BorderSide(color: borderCol)),
                     ),
-                    const SizedBox(height: 4),
-                    TextButton(
-                      onPressed: () => _skipQuiz(context),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(
-                        'New to ${skill.title}? Skip the quiz →',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.matchaBrew,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                    child: enrolledCourse != null
+                        ? SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => SubjectRoadmapDetailScreen(
+                                      course: enrolledCourse,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.alt_route_rounded, size: 18),
+                              label: const Text(
+                                'Show Roadmap →',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: theme.colorScheme.onPrimary,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: ElevatedButton(
+                                  onPressed: () => _startQuiz(context),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: theme.colorScheme.primary,
+                                    foregroundColor: theme.colorScheme.onPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Start the quiz →',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              TextButton(
+                                onPressed: () => _skipQuiz(context),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                child: Text(
+                                  'New to ${skill.title}? Skip the quiz →',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: primaryText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  );
+                },
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaPill extends StatelessWidget {
-  final String label;
-  final Color bg;
-  final Color border;
-  final Color textColor;
-
-  const _MetaPill({
-    required this.label,
-    required this.bg,
-    required this.border,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: border),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: textColor,
         ),
       ),
     );
@@ -566,16 +579,22 @@ class _InsideRow extends StatelessWidget {
 
 class _SubjectSectionCard extends StatelessWidget {
   final String title;
+  final IconData icon;
   final Color cardBg;
   final Color borderCol;
   final Color secondaryText;
+  final Color pillBg;
+  final Color primaryText;
   final Widget child;
 
   const _SubjectSectionCard({
     required this.title,
+    required this.icon,
     required this.cardBg,
     required this.borderCol,
     required this.secondaryText,
+    required this.pillBg,
+    required this.primaryText,
     required this.child,
   });
 
@@ -601,23 +620,91 @@ class _SubjectSectionCard extends StatelessWidget {
           color: cardBg,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: borderCol),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
-                color: secondaryText,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF111111),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 15, color: Colors.white),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _IconChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color bg;
+  final Color border;
+  final Color textColor;
+
+  const _IconChip({
+    required this.icon,
+    required this.label,
+    required this.bg,
+    required this.border,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: textColor),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

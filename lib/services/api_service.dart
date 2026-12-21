@@ -603,4 +603,38 @@ class ApiService {
     }
     return null;
   }
+
+  Future<bool> saveQuizReport({
+    required String subjectName,
+    required String category,
+    required int scorePercentage,
+    required int earnedPoints,
+    required int totalPoints,
+    required String level,
+    required Map<String, dynamic> report,
+    int? userId,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$_baseUrl/assessments/report'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              'subjectName': subjectName,
+              'category': category,
+              'scorePercentage': scorePercentage,
+              'earnedPoints': earnedPoints,
+              'totalPoints': totalPoints,
+              'level': level,
+              'report': report,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] saveQuizReport failed: $e');
+      return false;
+    }
+  }
 }

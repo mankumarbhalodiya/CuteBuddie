@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/assessment.dart';
 import '../../services/assessment_service.dart';
+import '../../services/course_tracking_service.dart';
+import '../../services/quiz_report_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import 'assessment_result_screen.dart';
@@ -154,6 +156,22 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         userAnswers: _userAnswers,
         basicInfo: widget.basicInfo,
       );
+
+      await QuizReportService.instance.saveReportFromAssessment(
+        assessment: widget.assessment,
+        result: result,
+        userAnswers: _userAnswers,
+      );
+
+      CourseTrackingService.instance.updateQuizResult(
+        skillTitle: result.skillTitle,
+        earnedPoints: result.earnedPoints,
+        totalPoints: result.totalPoints,
+        percentage: result.percentage.toInt(),
+        level: result.level.displayName,
+      );
+
+      if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
@@ -531,7 +549,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                           : _goToNextQuestion,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.matchaBrew,
+                        foregroundColor: AppTheme.white,
                         disabledBackgroundColor: AppTheme.borderLight,
+                        disabledForegroundColor: AppTheme.textMuted,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

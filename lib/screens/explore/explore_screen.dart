@@ -555,13 +555,22 @@ class _CategorySection extends StatelessWidget {
         Text(
           category.title,
           style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
             color: primaryText,
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
+        Container(
+          width: 36,
+          height: 2.5,
+          decoration: BoxDecoration(
+            color: primaryText,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
