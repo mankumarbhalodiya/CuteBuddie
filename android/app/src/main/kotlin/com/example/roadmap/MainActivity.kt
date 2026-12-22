@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -289,9 +291,25 @@ class MainActivity : FlutterActivity() {
             try {
                 val uri = data.data!!
                 val outFile = File(filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
-                contentResolver.openInputStream(uri)?.use { input ->
+                val decoded = contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input)
+                }
+                if (decoded != null) {
+                    val maxDim = 256
+                    val scale = minOf(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height, 1f)
+                    val targetW = (decoded.width * scale).toInt().coerceAtLeast(1)
+                    val targetH = (decoded.height * scale).toInt().coerceAtLeast(1)
+                    val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
                     outFile.outputStream().use { output ->
-                        input.copyTo(output)
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 75, output)
+                    }
+                    if (scaled != decoded) scaled.recycle()
+                    decoded.recycle()
+                } else {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        outFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
                     }
                 }
                 callback.success(outFile.absolutePath)

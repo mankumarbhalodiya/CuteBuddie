@@ -283,10 +283,14 @@ class QuizReportService {
       if (line.length <= 82) {
         wrapped.add(line);
       } else {
-        for (int start = 0; start < line.length; start += 82) {
-          final end = (start + 82 < line.length) ? start + 82 : line.length;
-          wrapped.add(line.substring(start, end));
+        String remaining = line;
+        while (remaining.length > 82) {
+          int splitAt = remaining.lastIndexOf(' ', 82);
+          if (splitAt <= 0) splitAt = 82;
+          wrapped.add(remaining.substring(0, splitAt).trimRight());
+          remaining = remaining.substring(splitAt).trimLeft();
         }
+        if (remaining.isNotEmpty) wrapped.add(remaining);
       }
     }
 

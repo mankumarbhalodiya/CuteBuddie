@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -130,6 +131,16 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildProfileAvatar(UserProfile profile, double radius, String initial) {
     final avatar = profile.avatarUrl.trim();
+    if (avatar.startsWith('data:image/') && avatar.contains(',')) {
+      try {
+        final bytes = base64Decode(avatar.split(',').last);
+        return CircleAvatar(
+          radius: radius,
+          backgroundColor: AppTheme.almond,
+          backgroundImage: MemoryImage(bytes),
+        );
+      } catch (_) {}
+    }
     if (!kIsWeb &&
         avatar.isNotEmpty &&
         !avatar.startsWith('preset:') &&
@@ -208,23 +219,28 @@ class SettingsScreen extends StatelessWidget {
             child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               if (!(formKey.currentState?.validate() ?? false)) return;
               final newName = controller.text.trim();
-              SettingsService.instance.updateUserProfile(
-                user.copyWith(username: newName),
-              );
-              LocalSessionService.instance.saveUserSession(
+              await LocalSessionService.instance.saveUserSession(
                 userId: ApiService.instance.currentUserId,
                 username: newName,
                 email: user.email,
                 authToken: ApiService.instance.authToken,
               );
-              Navigator.pop(dialogCtx);
+              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+              final synced = await SettingsService.instance.updateUserProfile(
+                user.copyWith(username: newName),
+              );
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Name updated successfully'),
-                  backgroundColor: AppTheme.matchaBrew,
+                SnackBar(
+                  content: Text(
+                    synced
+                        ? 'Name updated successfully'
+                        : 'Name saved locally — will sync when online',
+                  ),
+                  backgroundColor: synced ? AppTheme.matchaBrew : Colors.orange,
                   behavior: SnackBarBehavior.floating,
                 ),
               );

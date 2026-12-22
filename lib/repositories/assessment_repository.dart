@@ -161,20 +161,48 @@ class AssessmentRepository {
     return null;
   }
 
+  bool _hasWholeWord(String text, List<String> words) {
+    final pattern = words.map(RegExp.escape).join('|');
+    return RegExp('\\b($pattern)\\b', caseSensitive: false).hasMatch(text);
+  }
+
+  Question _shuffleQuestionOptions(Question q) {
+    if (q.options.length <= 1 ||
+        q.correctOptionIndex < 0 ||
+        q.correctOptionIndex >= q.options.length) {
+      return q;
+    }
+    final indexed = List<MapEntry<int, String>>.generate(
+      q.options.length,
+      (i) => MapEntry(i, q.options[i]),
+    )..shuffle(_random);
+    final newCorrect = indexed.indexWhere((e) => e.key == q.correctOptionIndex);
+    return Question(
+      id: q.id,
+      question: q.question,
+      options: indexed.map((e) => e.value).toList(),
+      correctOptionIndex: newCorrect >= 0 ? newCorrect : q.correctOptionIndex,
+      difficulty: q.difficulty,
+      topic: q.topic,
+      explanation: q.explanation,
+    );
+  }
+
   /// Full 35-MCQ bank per subject (99 subjects × 35 = 3,465 MCQs).
   List<Question> getQuestionBankForSkill(String skillTitle, String skillCategory) {
     final lowerTitle = skillTitle.toLowerCase();
 
     List<Question> base20;
-    if (lowerTitle.contains('python')) {
+    if (_hasWholeWord(lowerTitle, ['python'])) {
       base20 = _pythonQuestions;
-    } else if (lowerTitle.contains('flutter') || lowerTitle.contains('mobile') || lowerTitle.contains('dart')) {
+    } else if (_hasWholeWord(lowerTitle, ['flutter', 'dart', 'mobile'])) {
       base20 = _flutterQuestions;
-    } else if (lowerTitle.contains('java') && !lowerTitle.contains('script')) {
+    } else if (_hasWholeWord(lowerTitle, ['java']) &&
+        !_hasWholeWord(lowerTitle, ['javascript'])) {
       base20 = _javaQuestions;
-    } else if (lowerTitle.contains('ui') || lowerTitle.contains('ux') || lowerTitle.contains('design')) {
+    } else if (_hasWholeWord(lowerTitle, ['ui', 'ux', 'design', 'designer'])) {
       base20 = _uiUxQuestions;
-    } else if (lowerTitle.contains('data') || lowerTitle.contains('ai') || lowerTitle.contains('machine')) {
+    } else if (_hasWholeWord(lowerTitle, ['data', 'ai', 'machine', 'analytics', 'scientist'])) {
       base20 = _dataScienceQuestions;
     } else {
       return _generateCuratedQuestions(skillTitle, skillCategory, easyCount: 15, mediumCount: 12, hardCount: 8);
@@ -221,7 +249,7 @@ class AssessmentRepository {
       id: 'asmt_${skillTitle.replaceAll(' ', '_').toLowerCase()}',
       skillTitle: skillTitle,
       skillCategory: skillCategory,
-      questions: selected,
+      questions: selected.map(_shuffleQuestionOptions).toList(),
     );
   }
 
@@ -245,7 +273,7 @@ class AssessmentRepository {
       id: 'asmt_${skillTitle.replaceAll(' ', '_').toLowerCase()}',
       skillTitle: skillTitle,
       skillCategory: skillCategory,
-      questions: selected,
+      questions: selected.map(_shuffleQuestionOptions).toList(),
     );
   }
 

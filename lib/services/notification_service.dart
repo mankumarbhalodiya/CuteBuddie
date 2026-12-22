@@ -88,6 +88,19 @@ class NotificationService {
     _schedulerTimer = null;
   }
 
+  Future<void> cancelDailyReminder() async {
+    _lastDailyReminderDateKey = null;
+    try {
+      await _notifChannel.invokeMethod('scheduleDaily', {
+        'enabled': false,
+        'hour': 9,
+        'minute': 0,
+        'title': 'CuteBuddie Daily Reminder',
+        'body': '',
+      });
+    } catch (_) {}
+  }
+
   bool isCategoryEnabled(AppNotificationCategory category) {
     final s = SettingsService.instance.notificationSettings;
     switch (category) {

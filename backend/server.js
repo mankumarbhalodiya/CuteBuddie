@@ -72,6 +72,11 @@ async function ensureUsersTokenVersionColumn() {
   if (!names.has('token_version')) {
     await pool.query('ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 1');
   }
+  const [skillCols] = await pool.query('SHOW COLUMNS FROM skills');
+  const skillNames = new Set(skillCols.map((c) => c.Field));
+  if (!skillNames.has('created_by_user_id')) {
+    await pool.query('ALTER TABLE skills ADD COLUMN created_by_user_id INT NULL');
+  }
 }
 
 const _rateBuckets = new Map();
@@ -652,7 +657,7 @@ function getLanIp() {
   return 'localhost';
 }
 
-async function resolveSkillId(skillId, skillName, category = 'General') {
+async function resolveSkillId(skillId, skillName, category = 'General', ownerUserId = null) {
   if (skillId) return Number(skillId);
   if (!skillName) return null;
   const trimmed = String(skillName).trim();
@@ -665,13 +670,13 @@ async function resolveSkillId(skillId, skillName, category = 'General') {
     return null;
   }
   const [rows] = await pool.query(
-    'SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) LIMIT 1',
-    [trimmed]
+    'SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) AND (created_by_user_id IS NULL OR created_by_user_id = ?) LIMIT 1',
+    [trimmed, ownerUserId]
   );
   if (rows.length > 0) return rows[0].id;
   const [ins] = await pool.query(
-    'INSERT INTO skills (skill_name, category, description) VALUES (?, ?, ?)',
-    [trimmed, category, `${trimmed} learning track`]
+    'INSERT INTO skills (skill_name, category, description, created_by_user_id) VALUES (?, ?, ?, ?)',
+    [trimmed.slice(0, 100), category, `${trimmed} learning track`, ownerUserId]
   );
   return ins.insertId;
 }
@@ -1400,7 +1405,7 @@ function sendAppRedirect(res, targetUrl) {
       }
 
       const cleanBio = bio !== undefined && bio !== null ? String(bio).slice(0, 500) : null;
-      const cleanAvatar = avatarUrl !== undefined && avatarUrl !== null ? String(avatarUrl).slice(0, 1000) : null;
+      const cleanAvatar = avatarUrl !== undefined && avatarUrl !== null ? String(avatarUrl).slice(0, 65000) : null;
 
       await pool.query(
         `UPDATE users
@@ -1455,9 +1460,11 @@ function sendAppRedirect(res, targetUrl) {
       });
     }
 
-    // 6. GET /api/skills
+    // 6. GET /api/skills (public catalog only, excluding user-created custom titles)
     if (req.method === 'GET' && pathname === '/api/skills') {
-      const [rows] = await pool.query('SELECT * FROM skills ORDER BY id ASC');
+      const [rows] = await pool.query(
+        'SELECT * FROM skills WHERE created_by_user_id IS NULL ORDER BY id ASC'
+      );
       return sendJson(res, 200, rows);
     }
 
@@ -1645,7 +1652,7 @@ function sendAppRedirect(res, targetUrl) {
       const title = body.title;
       const level = body.level || 'Beginner';
       const isActive = Boolean(body.isActive);
-      const skillId = await resolveSkillId(body.skillId, body.skillName || title, body.category);
+      const skillId = await resolveSkillId(body.skillId, body.skillName || title, body.category, userId);
 
       if (!skillId || !title) {
         return sendJson(res, 400, { error: 'skillId (or skillName) and title are required' });

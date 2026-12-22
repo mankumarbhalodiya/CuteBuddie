@@ -182,11 +182,13 @@ class DailyPracticeService extends ChangeNotifier {
   static const String _prefsAttemptsKey = 'dp_attempts_v1';
   static const String _prefsBadgesKey = 'dp_badges_v1';
   static const String _prefsLongestKey = 'dp_longest_streak_v1';
+  static const String _prefsPendingKey = 'dp_pending_attempts_v1';
 
   final Map<String, DailySubjectPractice> _subjects = {};
   final Map<String, DailyActivitySummary> _activityByDate = {};
   final Map<String, Map<String, int>> _submittedByDateAndSubject = {};
   final Map<String, AchievementBadge> _badges = {};
+  final List<Map<String, dynamic>> _pendingAttempts = [];
 
   int _currentStreak = 0;
   int _longestStreak = 0;
@@ -208,17 +210,19 @@ class DailyPracticeService extends ChangeNotifier {
     _subjects.clear();
     _activityByDate.clear();
     _submittedByDateAndSubject.clear();
-    _badges.clear();
-    _currentStreak = 0;
-    _longestStreak = 0;
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_prefsActivityKey);
-      await prefs.remove(_prefsAttemptsKey);
-      await prefs.remove(_prefsBadgesKey);
-      await prefs.remove(_prefsLongestKey);
-    } catch (_) {}
+      _badges.clear();
+      _pendingAttempts.clear();
+      _currentStreak = 0;
+      _longestStreak = 0;
+      notifyListeners();
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_prefsActivityKey);
+        await prefs.remove(_prefsAttemptsKey);
+        await prefs.remove(_prefsBadgesKey);
+        await prefs.remove(_prefsLongestKey);
+        await prefs.remove(_prefsPendingKey);
+      } catch (_) {}
   }
 
   DailySubjectPractice ensurePracticeForCourse(EnrolledCourse course) {
@@ -292,6 +296,13 @@ class DailyPracticeService extends ChangeNotifier {
         }
       }
       _longestStreak = prefs.getInt(_prefsLongestKey) ?? 0;
+      final pendingRaw = prefs.getString(_prefsPendingKey);
+      if (pendingRaw != null && pendingRaw.isNotEmpty) {
+        final decoded = jsonDecode(pendingRaw) as List<dynamic>;
+        _pendingAttempts
+          ..clear()
+          ..addAll(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
+      }
       _localLoaded = true;
       _recomputeStreaks(DateTime.now());
     } catch (e) {
@@ -311,6 +322,7 @@ class DailyPracticeService extends ChangeNotifier {
         jsonEncode(_badges.values.map((b) => b.toJson()).toList()),
       );
       await prefs.setInt(_prefsLongestKey, _longestStreak);
+      await prefs.setString(_prefsPendingKey, jsonEncode(_pendingAttempts));
     } catch (e) {
       debugPrint('[DailyPracticeService] persistLocal skipped: $e');
     }
@@ -351,6 +363,7 @@ class DailyPracticeService extends ChangeNotifier {
     }
 
     if (fetchRemote) {
+      await _flushPendingAttempts();
       try {
         final remote = await ApiService.instance.fetchDailyPractice(dateIso: todayIso);
         if (remote != null) {
@@ -653,17 +666,33 @@ class DailyPracticeService extends ChangeNotifier {
     notifyListeners();
 
     if (syncRemote) {
+      final resolvedQId = question.dbQuestionId ??
+          _stableOfflineQuestionId(practice.subjectTitle, question.id, question.question);
+      final payload = <String, dynamic>{
+        'subjectId': practice.subjectId,
+        'subjectName': practice.subjectTitle,
+        'questionId': resolvedQId,
+        'submittedAnswer': selectedOptionIndex.toString(),
+        'isCorrect': isCorrect,
+        'activityDate': targetIso,
+      };
       try {
-        await ApiService.instance.submitDailyPracticeAttempt(
+        final res = await ApiService.instance.submitDailyPracticeAttempt(
           subjectId: practice.subjectId,
           subjectName: practice.subjectTitle,
-          questionId: question.dbQuestionId ?? 0,
+          questionId: resolvedQId,
           submittedAnswer: selectedOptionIndex.toString(),
           isCorrect: isCorrect,
           activityDate: targetIso,
         );
+        if (res == null) {
+          _pendingAttempts.add(payload);
+          await _persistLocal();
+        }
       } catch (e) {
-        debugPrint('[DailyPracticeService] remote submit failed: $e');
+        _pendingAttempts.add(payload);
+        await _persistLocal();
+        debugPrint('[DailyPracticeService] remote submit queued: $e');
       }
     }
 
@@ -673,6 +702,46 @@ class DailyPracticeService extends ChangeNotifier {
       explanation: question.explanation,
       newlyUnlockedBadges: newlyUnlocked,
     );
+  }
+
+  int _stableOfflineQuestionId(String subjectTitle, String questionId, String questionText) {
+    final parsed = int.tryParse(questionId);
+    if (parsed != null && parsed > 0) return parsed;
+    final seed = '${subjectTitle.toLowerCase().trim()}|$questionId|$questionText';
+    int hash = 2166136261;
+    for (final code in seed.codeUnits) {
+      hash ^= code;
+      hash = (hash * 16777619) & 0x7FFFFFFF;
+    }
+    return 100000 + (hash % 900000000);
+  }
+
+  Future<void> _flushPendingAttempts() async {
+    if (_pendingAttempts.isEmpty) return;
+    final remaining = <Map<String, dynamic>>[];
+    for (final item in List<Map<String, dynamic>>.from(_pendingAttempts)) {
+      try {
+        final res = await ApiService.instance.submitDailyPracticeAttempt(
+          subjectId: (item['subjectId'] as num?)?.toInt(),
+          subjectName: (item['subjectName'] as String?) ?? '',
+          questionId: (item['questionId'] as num?)?.toInt() ?? 1,
+          submittedAnswer: (item['submittedAnswer'] as String?) ?? '',
+          isCorrect: item['isCorrect'] == true,
+          activityDate: (item['activityDate'] as String?) ?? formatLocalDate(DateTime.now()),
+        );
+        if (res == null) {
+          remaining.add(item);
+        }
+      } catch (_) {
+        remaining.add(item);
+      }
+    }
+    if (remaining.length != _pendingAttempts.length) {
+      _pendingAttempts
+        ..clear()
+        ..addAll(remaining);
+      await _persistLocal();
+    }
   }
 
   void _recomputeStreaks(DateTime referenceNow) {

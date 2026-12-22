@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -46,22 +47,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: const Text('Cancel', style: TextStyle(color: AppTheme.textMuted)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (formKey.currentState?.validate() ?? false) {
                   final newName = usernameController.text.trim();
                   final updated = profile.copyWith(username: newName);
-                  SettingsService.instance.updateUserProfile(updated);
-                  LocalSessionService.instance.saveUserSession(
+                  await LocalSessionService.instance.saveUserSession(
                     userId: ApiService.instance.currentUserId,
                     username: newName,
                     email: profile.email,
                     authToken: ApiService.instance.authToken,
                   );
-                  Navigator.pop(dialogContext);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  final synced = await SettingsService.instance.updateUserProfile(updated);
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text('Name updated successfully'),
-                      backgroundColor: AppTheme.matchaBrew,
+                      content: Text(
+                        synced
+                            ? 'Name updated successfully'
+                            : 'Name saved locally — will sync when online',
+                      ),
+                      backgroundColor: synced ? AppTheme.matchaBrew : Colors.orange,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -85,14 +91,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final pickedPath =
           await _filesChannel.invokeMethod<String>('pickProfileImage');
       if (pickedPath != null && pickedPath.isNotEmpty) {
-        SettingsService.instance.updateUserProfile(
-          profile.copyWith(avatarUrl: pickedPath),
+        String avatarValue = pickedPath;
+        try {
+          final bytes = await File(pickedPath).readAsBytes();
+          if (bytes.length <= 48000) {
+            avatarValue = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          }
+        } catch (_) {}
+        final synced = await SettingsService.instance.updateUserProfile(
+          profile.copyWith(avatarUrl: avatarValue),
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile picture updated from device'),
-            backgroundColor: AppTheme.matchaBrew,
+          SnackBar(
+            content: Text(
+              synced
+                  ? 'Profile picture updated and synced'
+                  : 'Profile picture saved locally — will sync when online',
+            ),
+            backgroundColor: synced ? AppTheme.matchaBrew : Colors.orange,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -214,6 +231,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildAvatar(UserProfile profile, String initial) {
     final avatar = profile.avatarUrl.trim();
+    if (avatar.startsWith('data:image/') && avatar.contains(',')) {
+      try {
+        final bytes = base64Decode(avatar.split(',').last);
+        return CircleAvatar(
+          radius: 42,
+          backgroundColor: AppTheme.almond,
+          backgroundImage: MemoryImage(bytes),
+        );
+      } catch (_) {}
+    }
     if (!kIsWeb &&
         avatar.isNotEmpty &&
         !avatar.startsWith('preset:') &&

@@ -247,16 +247,16 @@ class SettingsService {
     _profileNotifier.value = updated;
   }
 
-  void updateUserProfile(UserProfile newProfile) {
+  Future<bool> updateUserProfile(UserProfile newProfile) async {
     _lastProfileEditAt = DateTime.now();
     _pendingProfileUpload = true;
     _repository.updateUserProfile(newProfile);
     _profileNotifier.value = newProfile;
     final uid = ApiService.instance.currentUserId;
-    _saveLocalAvatar(uid, newProfile.avatarUrl);
-    ApiService.instance.updateUserProfile(newProfile, uid).then((ok) {
-      if (ok) _pendingProfileUpload = false;
-    });
+    await _saveLocalAvatar(uid, newProfile.avatarUrl);
+    final ok = await ApiService.instance.updateUserProfile(newProfile, uid);
+    if (ok) _pendingProfileUpload = false;
+    return ok;
   }
 
   Future<void> _saveLocalPrefs(int userId, LearningPreferences lp) async {
@@ -436,6 +436,7 @@ class SettingsService {
     AssessmentService.instance.resetInMemory();
     CourseTrackingService.instance.resetInMemory();
     QuizReportService.instance.resetInMemory();
+    NotificationService.instance.cancelDailyReminder();
   }
 
   void clearAllLocalData() {
