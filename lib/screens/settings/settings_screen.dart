@@ -599,7 +599,7 @@ class SettingsScreen extends StatelessWidget {
                   _buildCategoryTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About',
-                    subtitle: 'About DevJourney, terms, privacy & licenses',
+                    subtitle: 'About CuteBuddie, terms, privacy & licenses',
                     onTap: () => _openAbout(context),
                   ),
                 ]),
@@ -1110,7 +1110,7 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('App Version', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('v1.0.0', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                    onTap: () => _showInfoDialog(context, 'App Version', 'CuteBuddie / DevJourney v1.0.0'),
+                    onTap: () => _showInfoDialog(context, 'App Version', 'CuteBuddie v1.0.7'),
                   ),
                   const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
                   ListTile(
@@ -1187,7 +1187,7 @@ class SettingsScreen extends StatelessWidget {
           builder: (ctx) => _buildSettingsCard([
                   ListTile(
                     leading: const Icon(Icons.info_outline_rounded, color: AppTheme.matchaBrew),
-                    title: const Text('About DevJourney', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    title: const Text('About CuteBuddie', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('Mission, features & platform overview', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
@@ -1196,7 +1196,7 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.apps_rounded, color: AppTheme.matchaBrew),
                     title: const Text('App Information', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('DevJourney v1.0.0 · 99 Subjects · 8 Domains', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('CuteBuddie · 99 Subjects · 8 Domains', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
                   ),

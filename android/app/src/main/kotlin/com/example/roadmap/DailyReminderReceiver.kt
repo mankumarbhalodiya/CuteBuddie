@@ -13,7 +13,7 @@ import java.util.Calendar
 
 class DailyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "DevJourney Study Reminder"
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "CuteBuddie Study Reminder"
         val body = intent?.getStringExtra(EXTRA_BODY)
             ?: "Your daily learning & practice questions are ready!"
         val notifId = intent?.getIntExtra(EXTRA_ID, 2001) ?: 2001
@@ -172,8 +172,8 @@ class BootReceiver : BroadcastReceiver() {
                 val minute = prefs.getInt(DailyReminderReceiver.KEY_MINUTE, 0)
                 val title = prefs.getString(
                     DailyReminderReceiver.KEY_TITLE,
-                    "DevJourney Study Reminder"
-                ) ?: "DevJourney Study Reminder"
+                    "CuteBuddie Study Reminder"
+                ) ?: "CuteBuddie Study Reminder"
                 val body = prefs.getString(
                     DailyReminderReceiver.KEY_BODY,
                     "Your daily learning & practice questions are ready!"

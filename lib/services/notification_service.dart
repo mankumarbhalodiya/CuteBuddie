@@ -68,7 +68,7 @@ class NotificationService {
         'enabled': enabled,
         'hour': hour,
         'minute': minute,
-        'title': 'DevJourney Daily Reminder',
+        'title': 'CuteBuddie Daily Reminder',
         'body':
             'Time for your ${SettingsService.instance.learningPreferences.dailyLearningTime} study session & daily questions!',
       });
@@ -126,7 +126,7 @@ class NotificationService {
           category: s.dailyReminder
               ? AppNotificationCategory.dailyQuestion
               : AppNotificationCategory.learningReminder,
-          title: 'DevJourney Daily Reminder',
+          title: 'CuteBuddie Daily Reminder',
           body:
               'Time for your ${SettingsService.instance.learningPreferences.dailyLearningTime} study session & daily questions!',
         );

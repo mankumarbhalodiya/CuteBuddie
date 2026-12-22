@@ -36,7 +36,7 @@ class AboutScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Text(
-                    'DevJourney · Version 1.0.0',
+                    'CuteBuddie · Version 1.0.7',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -63,7 +63,7 @@ class AboutScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'About DevJourney',
+                        'About CuteBuddie',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -71,7 +71,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       SizedBox(height: 10),
                       Text(
-                        'DevJourney (CuteBuddie) helps learners master 99 subjects across 8 core domains with structured module roadmaps, diagnostic skill quizzes, daily practice streaks, and downloadable PDF progress reports.',
+                        'CuteBuddie helps learners master 99 subjects across 8 core domains with structured module roadmaps, diagnostic skill quizzes, daily practice streaks, and downloadable PDF progress reports.',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.textSecondary,
@@ -163,7 +163,7 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 Text(
-                  '© 2026 DevJourney / CuteBuddie. All rights reserved.',
+                  '© 2026 CuteBuddie. All rights reserved.',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppTheme.textMuted.withValues(alpha: 0.8),

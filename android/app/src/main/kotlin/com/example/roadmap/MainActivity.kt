@@ -104,8 +104,8 @@ class MainActivity : FlutterActivity() {
                     }
                     "openPdf" -> {
                         val target = call.argument<String>("target")
-                        var uri = lastSavedPdfUri
-                        if (uri == null && !target.isNullOrEmpty()) {
+                        var uri: Uri? = null
+                        if (!target.isNullOrEmpty() && !target.startsWith("Downloads/")) {
                             val f = File(target)
                             if (f.exists()) {
                                 uri = try {
@@ -118,6 +118,8 @@ class MainActivity : FlutterActivity() {
                                     null
                                 }
                             }
+                        } else {
+                            uri = lastSavedPdfUri
                         }
                         if (uri != null) {
                             val viewIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -182,7 +184,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "showNow" -> {
                         val id = call.argument<Int>("id") ?: (System.currentTimeMillis() % 100000).toInt()
-                        val title = call.argument<String>("title") ?: "DevJourney"
+                        val title = call.argument<String>("title") ?: "CuteBuddie"
                         val body = call.argument<String>("body") ?: ""
                         DailyReminderReceiver.showSystemNotification(
                             this@MainActivity,
@@ -196,7 +198,7 @@ class MainActivity : FlutterActivity() {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         val hour = call.argument<Int>("hour") ?: 9
                         val minute = call.argument<Int>("minute") ?: 0
-                        val title = call.argument<String>("title") ?: "DevJourney Study Reminder"
+                        val title = call.argument<String>("title") ?: "CuteBuddie Study Reminder"
                         val body = call.argument<String>("body")
                             ?: "Your daily learning & practice questions are ready!"
                         if (enabled) {
@@ -261,7 +263,7 @@ class MainActivity : FlutterActivity() {
                 // Fall back to app external Downloads dir with FileProvider
             }
         }
-        val fallbackDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val fallbackDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir
         if (!fallbackDir.exists()) fallbackDir.mkdirs()
         val outFile = File(fallbackDir, fileName)
         outFile.writeBytes(bytes)

@@ -5,7 +5,11 @@ const nodemailer = require('nodemailer');
 const { pool, testConnection } = require('./db');
 
 const PORT = parseInt(process.env.PORT || '5000', 10);
-const AUTH_SECRET = process.env.AUTH_SECRET || 'cutebuddie_dev_secret_change_me';
+const AUTH_SECRET = process.env.AUTH_SECRET || (
+  (process.env.NODE_ENV === 'production' || process.env.RENDER)
+    ? (() => { throw new Error('FATAL: AUTH_SECRET environment variable must be set in production'); })()
+    : 'cutebuddie_dev_secret_local_only'
+);
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -111,10 +115,6 @@ async function ensureAssessmentsColumns() {
      AND a1.question = a2.question
      AND a1.id > a2.id
   `);
-
-  // Clean up any accidental numeric-only or slug-only skill/roadmap rows (e.g., '30008', 'indian_history', 'python_dev')
-  await pool.query(`DELETE FROM roadmaps WHERE title REGEXP '^[0-9]+$' OR (title LIKE '%\\_%' AND BINARY title = BINARY LOWER(title))`);
-  await pool.query(`DELETE FROM skills WHERE skill_name REGEXP '^[0-9]+$' OR (skill_name LIKE '%\\_%' AND BINARY skill_name = BINARY LOWER(skill_name))`);
 }
 
 async function ensurePasswordResetsTable() {
@@ -483,18 +483,41 @@ function readBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 1e6) reject(new Error('Payload too large'));
+      if (raw.length > 1e6) {
+        const err = new Error('Payload too large');
+        err.statusCode = 413;
+        reject(err);
+      }
     });
     req.on('end', () => {
       if (!raw) return resolve({});
       try {
         resolve(JSON.parse(raw));
       } catch {
-        reject(new Error('Invalid JSON body'));
+        const err = new Error('Invalid JSON body');
+        err.statusCode = 400;
+        reject(err);
       }
     });
     req.on('error', reject);
   });
+}
+
+function sanitizeAppRedirect(raw) {
+  if (!raw || typeof raw !== 'string') return 'cutebuddie://auth';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'cutebuddie:' && parsed.hostname === 'auth') {
+      return parsed.toString();
+    }
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return parsed.toString();
+    }
+  } catch {}
+  return 'cutebuddie://auth';
 }
 
 function hashPassword(password) {
@@ -709,26 +732,11 @@ const server = http.createServer(async (req, res) => {
       );
       const hashed = hashPassword(password);
       if (existing.length > 0) {
-        if (existing[0].password) {
-          return sendJson(res, 409, {
-            error: 'An account with this email already exists. Please sign in.',
-          });
-        }
-        // Account was created via Google without a password: link password to the same user & data
-        await pool.query(
-          'UPDATE users SET password = ?, username = COALESCE(NULLIF(?, ""), username) WHERE id = ?',
-          [hashed, username.trim(), existing[0].id]
-        );
-        await pool.query('INSERT IGNORE INTO user_settings (user_id) VALUES (?)', [existing[0].id]);
-        const user = {
-          id: existing[0].id,
-          username: existing[0].username || username.trim(),
-          email: existing[0].email,
-          bio: existing[0].bio || '',
-          avatarUrl: existing[0].avatar_url || '',
-        };
-        const token = signToken({ userId: user.id, email: user.email });
-        return sendJson(res, 200, { success: true, isNewUser: false, token, user });
+        return sendJson(res, 409, {
+          error: existing[0].password
+            ? 'An account with this email already exists. Please sign in.'
+            : 'This email is linked with Google Sign-In. Please continue with Google or use Forgot Password.',
+        });
       }
       const [result] = await pool.query(
         'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
@@ -785,6 +793,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'idToken or accessToken is required' });
       }
 
+      const expectedClientId = process.env.GOOGLE_CLIENT_ID;
       let profile;
       if (idToken) {
         const gRes = await fetch(
@@ -792,7 +801,20 @@ const server = http.createServer(async (req, res) => {
         );
         if (!gRes.ok) return sendJson(res, 401, { error: 'Invalid Google idToken' });
         profile = await gRes.json();
+        if (expectedClientId && profile.aud !== expectedClientId) {
+          return sendJson(res, 401, { error: 'Google token audience mismatch' });
+        }
       } else {
+        if (expectedClientId) {
+          const tRes = await fetch(
+            `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+          );
+          if (!tRes.ok) return sendJson(res, 401, { error: 'Invalid Google accessToken' });
+          const tInfo = await tRes.json();
+          if (tInfo.aud !== expectedClientId && tInfo.azp !== expectedClientId) {
+            return sendJson(res, 401, { error: 'Google token audience mismatch' });
+          }
+        }
         const gRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
@@ -823,11 +845,7 @@ const server = http.createServer(async (req, res) => {
       const proto = (req.headers['x-forwarded-proto'] || 'https').toString().split(',')[0].trim();
       const callbackUrl = `${proto}://${req.headers.host}/api/auth/google/callback`;
       const requestedRedirect = url.searchParams.get('redirect') || 'cutebuddie://auth';
-      const safeRedirect =
-        requestedRedirect.startsWith('cutebuddie://') ||
-          requestedRedirect.startsWith('http://localhost')
-          ? requestedRedirect
-          : 'cutebuddie://auth';
+      const safeRedirect = sanitizeAppRedirect(requestedRedirect);
 
       const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       googleAuthUrl.searchParams.set('client_id', clientId);
@@ -849,11 +867,7 @@ function sendAppRedirect(res, targetUrl) {
     // 3d. GET /api/auth/google/callback (Exchanges Google code and redirects back to app)
     if (req.method === 'GET' && pathname === '/api/auth/google/callback') {
       const stateRedirect = url.searchParams.get('state') || 'cutebuddie://auth';
-      const appRedirect =
-        stateRedirect.startsWith('cutebuddie://') ||
-          stateRedirect.startsWith('http://localhost')
-          ? stateRedirect
-          : 'cutebuddie://auth';
+      const appRedirect = sanitizeAppRedirect(stateRedirect);
 
       try {
         const oauthError = url.searchParams.get('error');
@@ -1132,7 +1146,7 @@ function sendAppRedirect(res, targetUrl) {
       try {
         await sendEmail({
           to: recipient,
-          subject: `[DevJourney ${safeType}] ${safeCategory} - from ${safeName}`,
+          subject: `[CuteBuddie ${safeType}] ${safeCategory} - from ${safeName}`,
           html: `
             <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #111;">
               <h3>New ${safeType} Submission</h3>
@@ -1175,19 +1189,20 @@ function sendAppRedirect(res, targetUrl) {
         'DELETE FROM assessment_results WHERE user_id = ?',
         'DELETE FROM quiz_reports WHERE user_id = ?',
         'DELETE FROM daily_question_attempts WHERE user_id = ?',
-        'DELETE FROM daily_streaks WHERE user_id = ?',
-        'DELETE FROM user_badges WHERE user_id = ?',
+        'DELETE FROM daily_practice_activity WHERE user_id = ?',
+        'DELETE FROM user_streaks WHERE user_id = ?',
+        'DELETE FROM user_achievement_badges WHERE user_id = ?',
         'DELETE FROM projects WHERE user_id = ?',
         'DELETE FROM learning_progress WHERE user_id = ?',
       ];
       for (const q of queries) {
         try {
           await pool.query(q, [uid]);
-        } catch (_) {}
+        } catch (err) {
+          if (err && err.code === 'ER_NO_SUCH_TABLE') continue;
+          throw err;
+        }
       }
-      try {
-        await pool.query('UPDATE user_settings SET updated_at = NOW() WHERE user_id = ?', [uid]);
-      } catch (_) {}
 
       return sendJson(res, 200, {
         success: true,
@@ -1260,10 +1275,26 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 200, { success: true });
     }
 
-    // 5b. DELETE /api/account/:userId (deletes user + cascades all user data across all tables)
+    // 5b. DELETE /api/account/:userId (deletes user + all user data across all tables)
     if (req.method === 'DELETE' && parts[0] === 'api' && parts[1] === 'account') {
       const userId = parseInt(parts[2] || '1', 10);
       if (!requireAuth(req, res, userId)) return;
+      const cleanupQueries = [
+        'DELETE FROM daily_question_attempts WHERE user_id = ?',
+        'DELETE FROM daily_practice_activity WHERE user_id = ?',
+        'DELETE FROM user_streaks WHERE user_id = ?',
+        'DELETE FROM user_achievement_badges WHERE user_id = ?',
+        'DELETE FROM quiz_reports WHERE user_id = ?',
+        'DELETE FROM support_tickets WHERE user_id = ?',
+      ];
+      for (const q of cleanupQueries) {
+        try {
+          await pool.query(q, [userId]);
+        } catch (err) {
+          if (err && err.code === 'ER_NO_SUCH_TABLE') continue;
+          throw err;
+        }
+      }
       await pool.query('DELETE FROM users WHERE id = ?', [userId]);
       return sendJson(res, 200, {
         success: true,
@@ -1536,8 +1567,14 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/roadmaps/stage-progress') {
       const { userId = 1, title, roadmapId, completedPhaseIndices = [] } = await readBody(req);
       if (!requireAuth(req, res, userId)) return;
-      let targetId = roadmapId;
-      if (!targetId && title) {
+      let targetId = null;
+      if (roadmapId) {
+        const [owned] = await pool.query(
+          'SELECT id FROM roadmaps WHERE id = ? AND user_id = ? LIMIT 1',
+          [roadmapId, userId]
+        );
+        if (owned.length > 0) targetId = owned[0].id;
+      } else if (title) {
         const [rows] = await pool.query(
           'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?) LIMIT 1',
           [userId, title]
@@ -1605,7 +1642,7 @@ function sendAppRedirect(res, targetUrl) {
     }
 
     // 14. GET /api/assessments/:skillId (never expose correct_answer)
-    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'assessments' && parts[2]) {
+    if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'assessments' && /^\d+$/.test(parts[2] || '')) {
       const skillId = parseInt(parts[2], 10);
       const [rows] = await pool.query(
         'SELECT id, skill_id, question, option_a, option_b, option_c, option_d, difficulty FROM assessments WHERE skill_id = ?',
@@ -1728,6 +1765,13 @@ function sendAppRedirect(res, targetUrl) {
       if (!requireAuth(req, res, userId)) return;
       if (!roadmapId || !title) {
         return sendJson(res, 400, { error: 'roadmapId and title are required' });
+      }
+      const [owned] = await pool.query(
+        'SELECT id FROM roadmaps WHERE id = ? AND user_id = ? LIMIT 1',
+        [roadmapId, userId]
+      );
+      if (owned.length === 0) {
+        return sendJson(res, 404, { error: 'Roadmap not found' });
       }
       const completedAt = status === 'Completed' ? new Date() : null;
       const [ins] = await pool.query(
@@ -2161,8 +2205,9 @@ function sendAppRedirect(res, targetUrl) {
 
     return sendJson(res, 404, { error: 'Endpoint not found' });
   } catch (err) {
+    const status = err?.statusCode || 500;
     console.error(`[API Error] ${req.method} ${pathname}:`, err.message);
-    return sendJson(res, 500, { error: err.message });
+    return sendJson(res, status, { error: err.message });
   }
 });
 

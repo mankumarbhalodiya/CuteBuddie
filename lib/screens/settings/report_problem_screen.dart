@@ -103,7 +103,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     try {
       final result = await _filesChannel.invokeMethod<bool>('openMailto', {
         'to': 'manbhalodiya22@gmail.com',
-        'subject': 'DevJourney ${widget.mode} - $_selectedCategory',
+        'subject': 'CuteBuddie ${widget.mode} - $_selectedCategory',
         'body':
             'From: ${profile.username} (${profile.email})\nCategory: $_selectedCategory\n\n$text',
       });

@@ -10,7 +10,7 @@ class ApiService {
   static final ApiService instance = ApiService._internal();
 
   /// Default backend URL determination.
-  /// Override at build/run time with: --dart-define=API_BASE_URL=http://<YOUR_IP>:5000/api
+  /// Override at build/run time with: `--dart-define=API_BASE_URL=http://<YOUR_IP>:5000/api`
   static String get defaultBaseUrl {
     const envUrl = String.fromEnvironment('API_BASE_URL');
     if (envUrl.isNotEmpty) return envUrl;
@@ -150,8 +150,8 @@ class ApiService {
             Uri.parse('$_baseUrl/auth/google'),
             headers: _headers,
             body: jsonEncode({
-              if (idToken != null) 'idToken': idToken,
-              if (accessToken != null) 'accessToken': accessToken,
+              'idToken': ?idToken,
+              'accessToken': ?accessToken,
             }),
           )
           .timeout(_requestTimeout);
@@ -352,7 +352,7 @@ class ApiService {
               'category': category,
               'level': difficulty,
               'isActive': isActive,
-              if (stages != null) 'stages': stages,
+              'stages': ?stages,
             }),
           )
           .timeout(_requestTimeout);
@@ -587,7 +587,7 @@ class ApiService {
             headers: _headers,
             body: jsonEncode({
               'userId': userId ?? _currentUserId,
-              if (subjectId != null) 'subjectId': subjectId,
+              'subjectId': ?subjectId,
               'subjectName': subjectName,
               'questionId': questionId,
               'submittedAnswer': submittedAnswer,
