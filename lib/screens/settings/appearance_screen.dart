@@ -54,15 +54,20 @@ class AppearanceScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           _ThemeOptionTile(
-                            title: 'Light Theme',
-                            subtitle: 'Crisp Classic Black & White with Matcha Green',
+                            title: 'Light Mode',
                             isSelected: currentMode != ThemeMode.dark,
                             onTap: () => SettingsService.instance.setThemeMode(ThemeMode.light),
                           ),
-                          const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
+                          Divider(
+                            height: 1,
+                            indent: 50,
+                            endIndent: 16,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? AppTheme.borderDark
+                                : AppTheme.borderLight,
+                          ),
                           _ThemeOptionTile(
-                            title: 'Dark Theme',
-                            subtitle: 'Deep charcoal & high-contrast readable styling',
+                            title: 'Dark Mode',
                             isSelected: currentMode == ThemeMode.dark,
                             onTap: () => SettingsService.instance.setThemeMode(ThemeMode.dark),
                           ),
@@ -82,13 +87,11 @@ class AppearanceScreen extends StatelessWidget {
 
 class _ThemeOptionTile extends StatelessWidget {
   final String title;
-  final String subtitle;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _ThemeOptionTile({
     required this.title,
-    required this.subtitle,
     required this.isSelected,
     required this.onTap,
   });
@@ -98,7 +101,7 @@ class _ThemeOptionTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
           children: [
             Icon(
@@ -108,23 +111,13 @@ class _ThemeOptionTile extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                ],
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             ),
           ],

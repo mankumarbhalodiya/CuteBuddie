@@ -4,7 +4,7 @@ import '../models/question.dart';
 import '../models/topic_performance.dart';
 
 class AssessmentScoringService {
-  static const int totalPossiblePoints = 34; // 10*1 + 6*2 + 4*3
+  static const int totalPossiblePoints = 15; // 15 questions @ 1 mark each
 
   /// Evaluates an assessment attempt given the questions, user answers, and optional basic info.
   static AssessmentResult calculateResult({
@@ -45,28 +45,29 @@ class AssessmentScoringService {
           mediumTotal++;
           if (isCorrect) {
             mediumCorrect++;
-            earnedPoints += 2;
+            earnedPoints += 1;
           }
           break;
         case QuestionDifficulty.hard:
           hardTotal++;
           if (isCorrect) {
             hardCorrect++;
-            earnedPoints += 3;
+            earnedPoints += 1;
           }
           break;
       }
     }
 
-    final double overallPercentage = (earnedPoints / totalPossiblePoints * 100);
+    final int totalMarks = questions.isNotEmpty ? questions.length : totalPossiblePoints;
+    final double overallPercentage = totalMarks > 0 ? (earnedPoints / totalMarks * 100) : 0.0;
 
-    final easyMaxPoints = easyTotal * 1;
-    final mediumMaxPoints = mediumTotal * 2;
-    final hardMaxPoints = hardTotal * 3;
+    final easyMaxPoints = easyTotal;
+    final mediumMaxPoints = mediumTotal;
+    final hardMaxPoints = hardTotal;
 
-    final easyPoints = easyCorrect * 1;
-    final mediumPoints = mediumCorrect * 2;
-    final hardPoints = hardCorrect * 3;
+    final easyPoints = easyCorrect;
+    final mediumPoints = mediumCorrect;
+    final hardPoints = hardCorrect;
 
     final easyPercentage = easyMaxPoints > 0 ? (easyPoints / easyMaxPoints * 100) : 0.0;
     final mediumPercentage = mediumMaxPoints > 0 ? (mediumPoints / mediumMaxPoints * 100) : 0.0;
@@ -151,7 +152,7 @@ class AssessmentScoringService {
       skillTitle: skillTitle,
       skillCategory: skillCategory,
       completedAt: DateTime.now(),
-      totalPoints: totalPossiblePoints,
+      totalPoints: totalMarks,
       earnedPoints: earnedPoints,
       percentage: double.parse(overallPercentage.toStringAsFixed(1)),
       level: level,

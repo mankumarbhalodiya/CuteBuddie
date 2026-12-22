@@ -12,6 +12,9 @@ class SecurityScreen extends StatelessWidget {
     final confirmPassController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     bool saving = false;
+    bool obscureCurrent = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
     String? errorMessage;
 
     showDialog(
@@ -50,22 +53,58 @@ class SecurityScreen extends StatelessWidget {
                       ],
                       TextFormField(
                         controller: currentPassController,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'Current Password'),
+                        obscureText: obscureCurrent,
+                        decoration: InputDecoration(
+                          labelText: 'Current Password',
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureCurrent
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setDialogState(
+                              () => obscureCurrent = !obscureCurrent,
+                            ),
+                          ),
+                        ),
                         validator: (v) => (v == null || v.isEmpty) ? 'Enter current password' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: newPassController,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'New Password'),
-                        validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
+                        obscureText: obscureNew,
+                        decoration: InputDecoration(
+                          labelText: 'New Password',
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureNew
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setDialogState(
+                              () => obscureNew = !obscureNew,
+                            ),
+                          ),
+                        ),
+                        validator: (v) => (v == null || v.length < 8) ? 'Min 8 characters' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: confirmPassController,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'Confirm Password'),
+                        obscureText: obscureConfirm,
+                        decoration: InputDecoration(
+                          labelText: 'Confirm Password',
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureConfirm
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setDialogState(
+                              () => obscureConfirm = !obscureConfirm,
+                            ),
+                          ),
+                        ),
                         validator: (v) {
                           if (v != newPassController.text) return 'Passwords do not match';
                           return null;
@@ -184,7 +223,7 @@ class SecurityScreen extends StatelessWidget {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Your current password is verified before any password update is saved.',
+                        'If you signed in with Google and want to set or change a password, please log out and use Forgot Password on the login screen.',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.45),
                       ),
                     ),

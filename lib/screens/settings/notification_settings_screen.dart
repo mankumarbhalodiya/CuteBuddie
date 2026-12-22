@@ -185,33 +185,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 ),
               ),
             ),
-              const SizedBox(height: 20),
-
-              // Info card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppTheme.borderDark
-                        : AppTheme.borderLight,
-                  ),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.notifications_active_outlined, color: AppTheme.matchaBrew, size: 22),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Notification preferences are saved directly to your device and respected locally.',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

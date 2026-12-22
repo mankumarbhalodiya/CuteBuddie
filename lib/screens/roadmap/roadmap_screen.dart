@@ -236,7 +236,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   );
                 },
                 icon: const Icon(Icons.explore_rounded, size: 18),
-                label: const Text('Explore Skills Catalog'),
+                label: const Text('Explore Subjects'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.matchaBrew,
                   foregroundColor: AppTheme.white,

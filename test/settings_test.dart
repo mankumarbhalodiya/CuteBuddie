@@ -142,8 +142,6 @@ void main() {
       // Verify Category Rows on main Settings Screen
       expect(find.text('SETTINGS'), findsOneWidget);
       expect(find.text('Profile & Account'), findsOneWidget);
-      expect(find.text('Learning Preferences'), findsOneWidget);
-      expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Notifications'), findsOneWidget);
       expect(find.text('Learning & Progress'), findsOneWidget);
       expect(find.text('Privacy & Security'), findsOneWidget);
@@ -199,16 +197,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('System Default'), findsNothing);
-      expect(find.text('Light Theme'), findsOneWidget);
-      expect(find.text('Dark Theme'), findsOneWidget);
+      expect(find.text('Light Mode'), findsOneWidget);
+      expect(find.text('Dark Mode'), findsOneWidget);
 
-      // Tap Light Theme
-      await tester.tap(find.text('Light Theme'));
+      // Tap Light Mode
+      await tester.tap(find.text('Light Mode'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(SettingsService.instance.themeMode, ThemeMode.light);
 
-      // Tap Dark Theme
-      await tester.tap(find.text('Dark Theme'));
+      // Tap Dark Mode
+      await tester.tap(find.text('Dark Mode'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(SettingsService.instance.themeMode, ThemeMode.dark);
     });
@@ -249,7 +247,7 @@ void main() {
 
       // Empty state
       expect(find.text('No Assessments Yet'), findsOneWidget);
-      expect(find.text('Explore Skills'), findsOneWidget);
+      expect(find.text('Explore Subjects'), findsOneWidget);
 
       // Now add a test history record
       AssessmentRepository.instance.saveResult(
@@ -311,7 +309,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text("You haven't started learning any skills yet."), findsOneWidget);
-      expect(find.text('Explore Skills'), findsOneWidget);
+      expect(find.text('Explore Subjects'), findsOneWidget);
 
       // Now enroll a skill
       CourseTrackingService.instance.enroll('Flutter Developer');
@@ -333,14 +331,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('No roadmaps yet'), findsOneWidget);
-      expect(find.text('Explore Skills'), findsOneWidget);
+      expect(find.text('Explore Subjects'), findsOneWidget);
 
       // Enroll Python Developer
       CourseTrackingService.instance.enroll('Python Developer');
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Python Developer'), findsOneWidget);
-      expect(find.text('Open Roadmap'), findsOneWidget);
+      expect(find.text('Open Roadmap'), findsNothing);
     });
 
     testWidgets('HelpFaqScreen: Expands FAQ card on tap', (tester) async {
@@ -353,7 +351,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('What is Cutebuddie?'), findsOneWidget);
-      expect(find.text('How is my skill level calculated?'), findsOneWidget);
+      expect(find.text('How is my subject level calculated?'), findsOneWidget);
 
       // Tap the first FAQ
       await tester.tap(find.text('What is Cutebuddie?'));

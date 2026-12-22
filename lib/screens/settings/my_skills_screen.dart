@@ -42,7 +42,7 @@ class MySkillsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('My Skills'),
+        title: const Text('My Subjects'),
         centerTitle: true,
       ),
       body: AmbientBackground(
@@ -99,7 +99,7 @@ class MySkillsScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.explore_rounded, size: 18),
-                          label: const Text('Explore Skills'),
+                          label: const Text('Explore Subjects'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.matchaBrew,
                             foregroundColor: AppTheme.white,

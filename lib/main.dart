@@ -33,6 +33,7 @@ Future<void> _syncAllFromBackend() async {
     SettingsService.instance.syncFromBackend(),
     CourseTrackingService.instance.syncFromBackend(),
     AssessmentRepository.instance.syncFromBackend(),
+    QuizReportService.instance.syncFromBackend(),
   ]);
   await DailyPracticeService.instance.syncForEnrolledCourses(
     CourseTrackingService.instance.enrolledCourses,

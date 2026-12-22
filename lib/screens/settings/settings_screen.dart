@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import '../../models/learning_preferences.dart';
 import '../../models/notification_settings.dart';
 import '../../models/user_profile.dart';
 import '../../services/api_service.dart';
@@ -16,14 +15,12 @@ import '../../widgets/ambient_background.dart';
 import '../auth/login_screen.dart';
 import '../home/daily_questions_hub_screen.dart';
 import 'about_screen.dart';
+import 'account_data_screen.dart';
 import 'appearance_screen.dart';
 import 'assessment_history_screen.dart';
 import 'continuous_learning_languages_screen.dart';
 import 'help_screen.dart';
-import 'language_screen.dart';
-import 'learning_preferences_screen.dart';
 import 'my_roadmaps_screen.dart';
-import 'notification_settings_screen.dart';
 import 'privacy_screen.dart';
 import 'profile_screen.dart';
 import 'report_problem_screen.dart';
@@ -370,118 +367,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showDailyTimePicker(BuildContext context) {
-    final current = SettingsService.instance.learningPreferences.dailyLearningTime;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Daily Learning Time',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'How much time would you like to dedicate to learning each day?',
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              ...LearningPreferences.dailyTimeOptions.map((opt) {
-                final isSelected = opt == current;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                    color: isSelected ? AppTheme.matchaBrew : AppTheme.textMuted,
-                  ),
-                  title: Text(
-                    opt,
-                    style: TextStyle(
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? AppTheme.matchaBrew : Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  onTap: () {
-                    final prefs = SettingsService.instance.learningPreferences;
-                    SettingsService.instance.updateLearningPreferences(
-                      prefs.copyWith(dailyLearningTime: opt),
-                    );
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showGoalPicker(BuildContext context) {
-    final current = SettingsService.instance.learningPreferences.primaryGoal;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Learning Goal',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'What is your primary milestone for this learning journey?',
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              ...LearningPreferences.goalOptions.map((opt) {
-                final isSelected = opt == current;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                    color: isSelected ? AppTheme.matchaBrew : AppTheme.textMuted,
-                  ),
-                  title: Text(
-                    opt,
-                    style: TextStyle(
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? AppTheme.matchaBrew : Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  onTap: () {
-                    final prefs = SettingsService.instance.learningPreferences;
-                    SettingsService.instance.updateLearningPreferences(
-                      prefs.copyWith(primaryGoal: opt),
-                    );
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -579,20 +464,6 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   _settingsDivider(context),
                   _buildCategoryTile(
-                    icon: Icons.tune_rounded,
-                    title: 'Learning Preferences',
-                    subtitle: 'Language, goal, time & reminders',
-                    onTap: () => _openLearningPrefs(context),
-                  ),
-                  _settingsDivider(context),
-                  _buildCategoryTile(
-                    icon: Icons.palette_outlined,
-                    title: 'Appearance',
-                    subtitle: 'Theme mode, colors, font size & language',
-                    onTap: () => _openAppearance(context),
-                  ),
-                  _settingsDivider(context),
-                  _buildCategoryTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     subtitle: 'Daily reminders, quiz, streak & progress alerts',
@@ -602,7 +473,7 @@ class SettingsScreen extends StatelessWidget {
                   _buildCategoryTile(
                     icon: Icons.insights_rounded,
                     title: 'Learning & Progress',
-                    subtitle: 'Roadmaps, subjects, modules, history & calendar',
+                    subtitle: 'Roadmaps, subjects, modules & history',
                     onTap: () => _openLearningProgress(context),
                   ),
                   _settingsDivider(context),
@@ -616,21 +487,21 @@ class SettingsScreen extends StatelessWidget {
                   _buildCategoryTile(
                     icon: Icons.settings_applications_outlined,
                     title: 'General',
-                    subtitle: 'App language, cache, storage, version & updates',
+                    subtitle: 'Theme mode, font size, cache, storage & version',
                     onTap: () => _openGeneral(context),
                   ),
                   _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.help_outline_rounded,
                     title: 'Help & Support',
-                    subtitle: 'Help center, FAQ, contact, report & feedback',
+                    subtitle: 'Help center, contact, report & feedback',
                     onTap: () => _openHelpSupport(context),
                   ),
                   _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About',
-                    subtitle: 'About CuteBuddie, terms, privacy & licenses',
+                    subtitle: 'About CuteBuddie, terms & privacy',
                     onTap: () => _openAbout(context),
                   ),
                 ]),
@@ -697,119 +568,6 @@ class SettingsScreen extends StatelessWidget {
               ]);
             },
           ),
-        ),
-      ),
-    );
-  }
-
-  void _openLearningPrefs(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _SettingsCategoryScreen(
-          title: 'Learning Preferences',
-          builder: (ctx) => ValueListenableBuilder<LearningPreferences>(
-                  valueListenable: SettingsService.instance.preferencesNotifier,
-                  builder: (context, prefs, _) {
-                    final activeCourse = CourseTrackingService.instance.activeCourse;
-                    return _buildSettingsCard([
-                      ListTile(
-                        leading: const Icon(Icons.code_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Preferred Programming Language', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(activeCourse?.languageName ?? 'Python', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LearningPreferencesScreen())),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.flag_outlined, color: AppTheme.matchaBrew),
-                        title: const Text('Daily Learning Goal', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(prefs.primaryGoal, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => _showGoalPicker(context),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.schedule_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Preferred Learning Time', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(prefs.dailyLearningTime, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => _showDailyTimePicker(context),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.alarm_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Learning Reminder', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text('Real-time daily study reminders', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationSettingsScreen())),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.menu_book_outlined, color: AppTheme.matchaBrew),
-                        title: const Text('Enrolled Subjects', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text('Manage enrolled subjects & unenroll', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContinuousLearningLanguagesScreen())),
-                      ),
-                    ]);
-                  },
-                ),
-        ),
-      ),
-    );
-  }
-
-  void _openAppearance(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _SettingsCategoryScreen(
-          title: 'Appearance',
-          builder: (ctx) => _buildSettingsCard([
-                  ValueListenableBuilder<ThemeMode>(
-                    valueListenable: SettingsService.instance.themeModeNotifier,
-                    builder: (context, mode, _) {
-                      final modeStr = mode == ThemeMode.dark ? 'Dark' : 'Light';
-                      return ListTile(
-                        leading: const Icon(Icons.palette_outlined, color: AppTheme.matchaBrew),
-                        title: const Text('Theme Mode', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text('$modeStr (Light · Dark)', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppearanceScreen())),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                  ValueListenableBuilder<double>(
-                    valueListenable: SettingsService.instance.fontScaleNotifier,
-                    builder: (context, scale, _) {
-                      final label = scale < 0.95
-                          ? 'Compact'
-                          : (scale > 1.05 ? 'Large' : 'Standard');
-                      return ListTile(
-                        leading: const Icon(Icons.format_size_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Font Size', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => _showFontSizePicker(context),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                  ValueListenableBuilder<String>(
-                    valueListenable: SettingsService.instance.languageNotifier,
-                    builder: (context, lang, _) {
-                      return ListTile(
-                        leading: const Icon(Icons.language_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Language', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(lang, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanguageScreen())),
-                      );
-                    },
-                  ),
-                ]),
         ),
       ),
     );
@@ -981,7 +739,7 @@ class SettingsScreen extends StatelessWidget {
                         title: const Text('Completed Modules', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         subtitle: Text('$completedMods modules completed', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyRoadmapsScreen())),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _CompletedModulesScreen())),
                       ),
                       const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
                       ListTile(
@@ -996,14 +754,6 @@ class SettingsScreen extends StatelessWidget {
                         leading: const Icon(Icons.today_rounded, color: AppTheme.matchaBrew),
                         title: const Text('Daily Question History', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         subtitle: const Text('Review daily question practice', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DailyQuestionsHubScreen())),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.calendar_month_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Calendar & Activity', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text('Daily practice streak & calendar', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DailyQuestionsHubScreen())),
                       ),
@@ -1090,15 +840,32 @@ class SettingsScreen extends StatelessWidget {
         builder: (_) => _SettingsCategoryScreen(
           title: 'General',
           builder: (ctx) => _buildSettingsCard([
-                  ValueListenableBuilder<String>(
-                    valueListenable: SettingsService.instance.languageNotifier,
-                    builder: (context, lang, _) {
+                  ValueListenableBuilder<ThemeMode>(
+                    valueListenable: SettingsService.instance.themeModeNotifier,
+                    builder: (context, mode, _) {
+                      final modeStr = mode == ThemeMode.dark ? 'Dark' : 'Light';
                       return ListTile(
-                        leading: const Icon(Icons.translate_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('App Language', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(lang, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        leading: const Icon(Icons.palette_outlined, color: AppTheme.matchaBrew),
+                        title: const Text('Theme Mode', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                        subtitle: Text('$modeStr Mode', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanguageScreen())),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppearanceScreen())),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  ValueListenableBuilder<double>(
+                    valueListenable: SettingsService.instance.fontScaleNotifier,
+                    builder: (context, scale, _) {
+                      final label = scale < 0.95
+                          ? 'Compact'
+                          : (scale > 1.05 ? 'Large' : 'Standard');
+                      return ListTile(
+                        leading: const Icon(Icons.format_size_rounded, color: AppTheme.matchaBrew),
+                        title: const Text('Font Size', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                        subtitle: Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
+                        onTap: () => _showFontSizePicker(context),
                       );
                     },
                   ),
@@ -1114,15 +881,15 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.storage_rounded, color: AppTheme.matchaBrew),
                     title: const Text('Data & Storage', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Local device storage & cloud sync status', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('Local device cache & synced data summary', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountDataScreen())),
                   ),
                   const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
                   ListTile(
                     leading: const Icon(Icons.new_releases_outlined, color: AppTheme.matchaBrew),
                     title: const Text('App Version', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('v1.0.0', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    subtitle: const Text('v1.0.7', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => _showInfoDialog(context, 'App Version', 'CuteBuddie v1.0.7'),
                   ),
@@ -1132,7 +899,7 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Check for Updates', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('You are on the latest version', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                    onTap: () => _showInfoDialog(context, 'Check for Updates', 'Your app is up to date (v1.0.0).'),
+                    onTap: () => _showInfoDialog(context, 'Check for Updates', 'Your app is up to date (v1.0.7).'),
                   ),
                 ]),
         ),
@@ -1151,14 +918,6 @@ class SettingsScreen extends StatelessWidget {
                     leading: const Icon(Icons.support_agent_rounded, color: AppTheme.matchaBrew),
                     title: const Text('Help Center', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('Guides on roadmaps, quizzes & daily practice', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpFaqScreen())),
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                  ListTile(
-                    leading: const Icon(Icons.help_outline_rounded, color: AppTheme.matchaBrew),
-                    title: const Text('Frequently Asked Questions', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Answers to common questions', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpFaqScreen())),
                   ),
@@ -1208,14 +967,6 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
                   ListTile(
-                    leading: const Icon(Icons.apps_rounded, color: AppTheme.matchaBrew),
-                    title: const Text('App Information', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('CuteBuddie · 99 Subjects · 8 Domains', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                  ListTile(
                     leading: const Icon(Icons.description_outlined, color: AppTheme.matchaBrew),
                     title: const Text('Terms & Conditions', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('Usage terms and guidelines', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
@@ -1223,7 +974,10 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => _showInfoDialog(
                       context,
                       'Terms & Conditions',
-                      'This app provides educational roadmaps, quizzes, and daily practice tools for personal learning.',
+                      '1. Educational Use: CuteBuddie provides structured subject roadmaps, quizzes, and daily practice tools for personal learning.\n\n'
+                      '2. Account Responsibility: Keep your login credentials secure and provide accurate account details.\n\n'
+                      '3. Fair Use: Do not misuse quizzes, tamper with scores, or attempt unauthorized access to backend services.\n\n'
+                      '4. Updates & Availability: Subject content and features may be updated or improved over time to enhance your learning experience.',
                     ),
                   ),
                   const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
@@ -1350,6 +1104,107 @@ class _SettingsCategoryScreen extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: builder(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompletedModulesScreen extends StatelessWidget {
+  const _CompletedModulesScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final textPrimary = theme.colorScheme.onSurface;
+    final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('Completed Modules'),
+        centerTitle: true,
+      ),
+      body: AmbientBackground(
+        child: SafeArea(
+          child: ValueListenableBuilder(
+            valueListenable: CourseTrackingService.instance.enrolledCoursesNotifier,
+            builder: (context, courses, _) {
+              final withCompleted = courses.where((c) {
+                return c.completedPhaseIndices.any((idx) => idx >= 0 && idx < c.phases.length);
+              }).toList();
+
+              if (withCompleted.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      'No modules completed yet.',
+                      style: TextStyle(fontSize: 15, color: textPrimary),
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                itemCount: withCompleted.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final course = withCompleted[index];
+                  final completedIndices = course.completedPhaseIndices
+                      .where((idx) => idx >= 0 && idx < course.phases.length)
+                      .toList()
+                    ..sort();
+
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderCol),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          course.title,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        for (final idx in completedIndices)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 16,
+                                  color: isDark ? AppTheme.matchaDarkAccent : AppTheme.matchaBrew,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    course.phases[idx].title,
+                                    style: TextStyle(fontSize: 13.5, color: textPrimary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ),

@@ -1,31 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/course_roadmap.dart';
-import '../../models/skill_data.dart';
 import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/roadmap_detail_screen.dart';
 
 class ContinuousLearningLanguagesScreen extends StatelessWidget {
   const ContinuousLearningLanguagesScreen({super.key});
-
-  SkillItem _getMatchingSkill(EnrolledCourse course) {
-    final allSkills = SkillRepository.categories.expand((c) => c.skills);
-    return allSkills.firstWhere(
-      (s) => s.title.toLowerCase() == course.title.toLowerCase() ||
-             s.title.toLowerCase().contains(course.languageName.toLowerCase()),
-      orElse: () => SkillItem(
-        title: course.title,
-        category: course.category,
-        description: course.description,
-        keyCompetencies: const ['Core Principles', 'Architecture', 'Deployment'],
-        careerOutlook: 'High Demand',
-        averageSalary: '\$115,000 / yr',
-        assessmentQuestions: const [],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +68,7 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.explore_rounded, size: 18),
-                          label: const Text('Explore Skills'),
+                          label: const Text('Explore Subjects'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.matchaBrew,
                             foregroundColor: AppTheme.white,
@@ -108,7 +89,6 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                 separatorBuilder: (context, index) => const SizedBox(height: 16),
                 itemBuilder: (context, index) {
                   final course = enrolledCourses[index];
-                  final skill = _getMatchingSkill(course);
                   final hasQuiz = course.quizCompletedAt != null;
 
                   return Container(
@@ -256,40 +236,14 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-
-                        // Action Buttons
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => RoadmapDetailScreen(skill: skill),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.alt_route_rounded, size: 16),
-                                label: const Text('View Roadmap'),
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: AppTheme.matchaBrew),
-                                  foregroundColor: AppTheme.matchaBrew,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             onPressed: () => _showUnenrollDialog(context, course),
                             icon: const Icon(Icons.delete_outline, size: 15, color: Colors.redAccent),
                             label: const Text(
-                              'Unenroll Course',
+                              'Unenroll Subject',
                               style: TextStyle(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -310,7 +264,7 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Unenroll from Course?'),
+        title: const Text('Unenroll from Subject?'),
         content: Text(
           'Are you sure you want to unenroll from ${course.title}? Your completed milestone progress will be reset.',
         ),

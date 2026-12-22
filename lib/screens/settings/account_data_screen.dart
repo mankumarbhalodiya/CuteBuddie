@@ -22,7 +22,7 @@ class AccountDataScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             children: [
               Text(
-                'Data Stored on Device',
+                'Data & Storage',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -31,7 +31,7 @@ class AccountDataScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Review your local data footprint and manage local caches.',
+                'Overview of your local device cache and synced learning data.',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).brightness == Brightness.dark
@@ -67,7 +67,7 @@ class AccountDataScreen extends StatelessWidget {
                         Divider(height: 16, color: dividerCol),
                         _DataRow(label: 'Daily Study Commitment', value: prefs.dailyLearningTime),
                         Divider(height: 16, color: dividerCol),
-                        const _DataRow(label: 'Storage Mode', value: 'Device Local Storage'),
+                        const _DataRow(label: 'Storage Mode', value: 'Local Cache + Cloud Sync'),
                       ],
                     ),
                   );
@@ -212,7 +212,7 @@ class AccountDataScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Cloud sync repository abstractions are pre-configured and ready to connect to Firebase or Supabase in upcoming versions.',
+                        'Your roadmaps, quiz marks, and profile are cached locally for fast offline access and synced automatically with your CuteBuddie account.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(context).brightness == Brightness.dark

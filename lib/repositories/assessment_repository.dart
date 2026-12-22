@@ -255,7 +255,7 @@ class AssessmentRepository {
   Assessment getAssessmentForSkill(
     String skillTitle,
     String skillCategory, {
-    int questionCount = 20,
+    int questionCount = 15,
   }) {
     final bank = getQuestionBankForSkill(skillTitle, skillCategory);
 

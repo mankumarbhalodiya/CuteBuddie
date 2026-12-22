@@ -665,6 +665,30 @@ class ApiService {
     return null;
   }
 
+  Future<List<Map<String, dynamic>>?> fetchQuizReports([int? userId]) async {
+    final uid = userId ?? _currentUserId;
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$_baseUrl/assessments/report?userId=$uid'),
+            headers: _headers,
+          )
+          .timeout(_requestTimeout);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchQuizReports failed: $e');
+    }
+    return null;
+  }
+
   Future<bool> saveQuizReport({
     required String subjectName,
     required String category,

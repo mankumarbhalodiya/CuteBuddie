@@ -106,7 +106,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: AmbientBackground(
           child: SafeArea(
             child: SingleChildScrollView(

@@ -11,12 +11,12 @@ class HelpFaqScreen extends StatelessWidget {
       'a': 'Cutebuddie is an intelligent skill-building and career navigation app designed to guide developers and tech creators through curated milestone roadmaps, diagnostic assessments, and structured learning paths.',
     },
     {
-      'q': 'How is my skill level calculated?',
-      'a': 'Your level (Beginner, Intermediate, or Advanced) is computed using weighted scoring across 20 skill questions (10 Easy @ 1pt, 6 Medium @ 2pts, 4 Hard @ 3pts = 34 total points). To reach Advanced, you must score >= 75% overall and perform strongly on both Medium and Hard challenges—you cannot become Advanced by answering easy questions alone.',
+      'q': 'How is my subject level calculated?',
+      'a': 'Your level (Beginner, Intermediate, or Advanced) is calculated from your marks across 15 subject questions (1 mark each = 15 total marks). Scoring below 50% places you at Beginner, 50%–74% places you at Intermediate, and 75% or above with strong Medium and Hard accuracy unlocks Advanced.',
     },
     {
       'q': 'How does the assessment work?',
-      'a': 'Assessments feature 20 targeted questions specific to your chosen skill. You answer one question at a time without skipping or backtracking. If the app is closed or switched away, the attempt is terminated to ensure integrity.',
+      'a': 'Assessments feature 15 targeted questions specific to your chosen subject. You answer one question at a time without skipping or backtracking. If the app is closed or switched away, the attempt is terminated to ensure integrity.',
     },
     {
       'q': 'How is my roadmap personalized?',
@@ -49,36 +49,39 @@ class HelpFaqScreen extends StatelessWidget {
             separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final faq = _faqs[index];
+              final isDark = Theme.of(context).brightness == Brightness.dark;
               return Material(
-                color: AppTheme.white,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(
+                      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                    ),
                   ),
                   child: Theme(
                     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
                       iconColor: AppTheme.matchaBrew,
-                      collapsedIconColor: AppTheme.textSecondary,
+                      collapsedIconColor: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary,
                       tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                       childrenPadding: const EdgeInsets.only(left: 18, right: 18, bottom: 18),
                       title: Text(
                         faq['q']!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       children: [
                         Text(
                           faq['a']!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppTheme.textSecondary,
+                            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary,
                             height: 1.5,
                           ),
                         ),

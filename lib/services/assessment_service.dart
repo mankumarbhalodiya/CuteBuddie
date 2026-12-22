@@ -20,7 +20,7 @@ class AssessmentService {
   Assessment getAssessment(
     String skillTitle,
     String skillCategory, {
-    int questionCount = 20,
+    int questionCount = 15,
   }) {
     return _repository.getAssessmentForSkill(
       skillTitle,

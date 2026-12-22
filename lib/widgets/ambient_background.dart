@@ -16,6 +16,7 @@ class AmbientBackground extends StatelessWidget {
     final baseColor = theme.scaffoldBackgroundColor;
 
     return Stack(
+      fit: StackFit.expand,
       children: [
         // Theme-aware base background
         Positioned.fill(

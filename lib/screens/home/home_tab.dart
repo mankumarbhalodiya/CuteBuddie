@@ -92,7 +92,7 @@ class _HomeTabState extends State<HomeTab> {
       subtitle: 'Databases & queries',
       lessonsLabel: '26 lessons',
       category: 'Data',
-      domain: 'AI & Data Science',
+      domain: 'Technology & Programming',
       icon: Icons.storage_rounded,
       accent: Colors.teal,
     ),
@@ -102,7 +102,7 @@ class _HomeTabState extends State<HomeTab> {
       subtitle: 'Data & insights',
       lessonsLabel: '24 lessons',
       category: 'Data',
-      domain: 'AI & Data Science',
+      domain: 'Business & Finance',
       icon: Icons.analytics_rounded,
       accent: Colors.deepPurpleAccent,
     ),
@@ -112,7 +112,7 @@ class _HomeTabState extends State<HomeTab> {
       subtitle: 'iOS & Android',
       lessonsLabel: '34 lessons',
       category: 'Programming',
-      domain: 'Mobile Apps',
+      domain: 'Technology & Programming',
       icon: Icons.phone_android_rounded,
       accent: Colors.blueAccent,
     ),
@@ -122,7 +122,7 @@ class _HomeTabState extends State<HomeTab> {
       subtitle: 'Cloud & servers',
       lessonsLabel: '24 lessons',
       category: 'Web',
-      domain: 'Cloud & Security',
+      domain: 'Technology & Programming',
       icon: Icons.cloud_done_rounded,
       accent: Colors.indigo,
     ),
@@ -132,7 +132,7 @@ class _HomeTabState extends State<HomeTab> {
       subtitle: 'Responsive UI',
       lessonsLabel: '20 lessons',
       category: 'Web',
-      domain: 'UI/UX & Product',
+      domain: 'Technology & Programming',
       icon: Icons.palette_outlined,
       accent: Colors.pinkAccent,
     ),
@@ -200,12 +200,8 @@ class _HomeTabState extends State<HomeTab> {
             valueListenable: LocalSessionService.instance.onboardingNotifier,
             builder: (context, onboarding, _) {
               final role = onboarding['role'] ?? 'Student';
-              final domain = onboarding['domain'] ?? 'Software & Web';
+              final domain = onboarding['domain'] ?? 'Technology & Programming';
               final filteredTracks = _orderedTracksFor(domain);
-              final selectedDisplay = filteredTracks.isNotEmpty
-                  ? filteredTracks.first.displayName
-                  : 'Python';
-              const effectiveSelected = 'Python';
 
               return SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -307,7 +303,7 @@ class _HomeTabState extends State<HomeTab> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          "I'm Buddy! Pick a skill and I'll build your learning path.",
+                                          "I'm Buddy! Pick a subject and I'll build your learning path.",
                                           style: TextStyle(
                                             fontSize: 13,
                                             color: secondaryText,
@@ -623,7 +619,7 @@ class _HomeTabState extends State<HomeTab> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'SUGGESTED FOR $domain'.toUpperCase(),
+                          'POPULAR SUBJECTS',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -831,58 +827,6 @@ class _HomeTabState extends State<HomeTab> {
                           ),
                         );
                       },
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 6. Social Proof & Sample Roadmap Banner
-                    InkWell(
-                      onTap: () {
-                        final skill = _resolveSkillItem(effectiveSelected);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => SkillInfoScreen(skill: skill),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppTheme.inputFillDark : AppTheme.inputFill,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: borderCol),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: cardBg,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: borderCol),
-                              ),
-                              child: Icon(
-                                Icons.star_rounded,
-                                color: primaryText,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                '12,000+ learners started $selectedDisplay this month · See a sample roadmap →',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: primaryText,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),

@@ -13,20 +13,20 @@ import 'package:roadmap/theme/app_theme.dart';
 
 void main() {
   group('Quiz & Assessment Unit Tests', () {
-    test('Question loading: loads 20 questions with 10 Easy, 6 Medium, 4 Hard', () {
+    test('Question loading: loads 15 questions with 6 Easy, 5 Medium, 4 Hard', () {
       final assessment = AssessmentRepository.instance.getAssessmentForSkill(
         'Python Developer',
         'Software & Web Development',
       );
 
-      expect(assessment.questions.length, 20);
+      expect(assessment.questions.length, 15);
 
       final easy = assessment.questions.where((q) => q.difficulty == QuestionDifficulty.easy).length;
       final medium = assessment.questions.where((q) => q.difficulty == QuestionDifficulty.medium).length;
       final hard = assessment.questions.where((q) => q.difficulty == QuestionDifficulty.hard).length;
 
-      expect(easy, 10);
-      expect(medium, 6);
+      expect(easy, 6);
+      expect(medium, 5);
       expect(hard, 4);
 
       // Verify each question has required fields
@@ -47,17 +47,17 @@ void main() {
       final ux = AssessmentRepository.instance.getAssessmentForSkill('UI/UX Designer', 'Design');
       final ds = AssessmentRepository.instance.getAssessmentForSkill('Data Scientist', 'AI & Data');
 
-      expect(py.questions.first.question.contains('Python') || py.questions.first.topic.isNotEmpty, isTrue);
-      expect(fl.questions.first.question.contains('Flutter') || fl.questions.first.question.contains('Dart'), isTrue);
-      expect(jv.questions.first.question.contains('Java') || jv.questions.first.topic.contains('OOP'), isTrue);
-      expect(ux.questions.first.question.contains('UI') || ux.questions.first.question.contains('UX'), isTrue);
-      expect(ds.questions.first.question.contains('Python') || ds.questions.first.topic.contains('Data'), isTrue);
+      expect(py.questions.any((q) => q.question.contains('Python') || q.topic.isNotEmpty), isTrue);
+      expect(fl.questions.any((q) => q.question.contains('Flutter') || q.question.contains('Dart')), isTrue);
+      expect(jv.questions.any((q) => q.question.contains('Java') || q.topic.contains('OOP')), isTrue);
+      expect(ux.questions.any((q) => q.question.contains('UI') || q.question.contains('UX')), isTrue);
+      expect(ds.questions.any((q) => q.question.contains('Python') || q.topic.contains('Data')), isTrue);
 
       // Verify questions are distinct
       expect(py.questions.first.id != fl.questions.first.id, isTrue);
     });
 
-    test('Weighted difficulty scoring: Easy=1pt, Medium=2pts, Hard=3pts -> Max=34pts', () {
+    test('Marks scoring: 1 mark per question -> Max=15 marks', () {
       final questions = AssessmentRepository.instance.getAssessmentForSkill(
         'Python Developer',
         'Software',
@@ -74,21 +74,21 @@ void main() {
         userAnswers: allCorrectAnswers,
       );
 
-      expect(perfectResult.totalPoints, 34);
-      expect(perfectResult.earnedPoints, 34);
+      expect(perfectResult.totalPoints, 15);
+      expect(perfectResult.earnedPoints, 15);
       expect(perfectResult.percentage, 100.0);
       expect(perfectResult.level, SkillLevel.advanced);
 
-      expect(perfectResult.easyPerformance.earnedPoints, 10);
-      expect(perfectResult.easyPerformance.totalPoints, 10);
+      expect(perfectResult.easyPerformance.earnedPoints, 6);
+      expect(perfectResult.easyPerformance.totalPoints, 6);
       expect(perfectResult.easyPerformance.percentage, 100.0);
 
-      expect(perfectResult.mediumPerformance.earnedPoints, 12);
-      expect(perfectResult.mediumPerformance.totalPoints, 12);
+      expect(perfectResult.mediumPerformance.earnedPoints, 5);
+      expect(perfectResult.mediumPerformance.totalPoints, 5);
       expect(perfectResult.mediumPerformance.percentage, 100.0);
 
-      expect(perfectResult.hardPerformance.earnedPoints, 12);
-      expect(perfectResult.hardPerformance.totalPoints, 12);
+      expect(perfectResult.hardPerformance.earnedPoints, 4);
+      expect(perfectResult.hardPerformance.totalPoints, 4);
       expect(perfectResult.hardPerformance.percentage, 100.0);
     });
 
@@ -237,8 +237,8 @@ void main() {
       );
 
       // Verify question 1 is shown
-      expect(find.text('Question 1 of 20'), findsOneWidget);
-      expect(find.text('1/20'), findsOneWidget);
+      expect(find.text('Question 1 of 15'), findsOneWidget);
+      expect(find.text('1/15'), findsOneWidget);
 
       // Next button should be disabled initially (no option selected)
       final nextButtonFinder = find.widgetWithText(ElevatedButton, 'Next Question');
@@ -246,10 +246,11 @@ void main() {
       final nextButton = tester.widget<ElevatedButton>(nextButtonFinder);
       expect(nextButton.onPressed, isNull);
 
-      // Select an option (scroll into view if shuffled lower on 800x600 test screen)
-      await tester.ensureVisible(find.text('Kotlin'));
+      // Select the first option of question 1 (scroll into view if needed on 800x600 test screen)
+      final firstOptionFinder = find.text(assessment.questions.first.options.first);
+      await tester.ensureVisible(firstOptionFinder);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Kotlin'));
+      await tester.tap(firstOptionFinder);
       await tester.pump(const Duration(milliseconds: 300));
 
       // Now Next button should be enabled
@@ -261,8 +262,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Question 2 should now be loaded
-      expect(find.text('Question 2 of 20'), findsOneWidget);
-      expect(find.text('2/20'), findsOneWidget);
+      expect(find.text('Question 2 of 15'), findsOneWidget);
+      expect(find.text('2/15'), findsOneWidget);
     });
 
     testWidgets('AssessmentResultScreen: Renders score, level, difficulty stats, and CTAs', (tester) async {

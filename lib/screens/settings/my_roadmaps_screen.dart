@@ -1,31 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/course_roadmap.dart';
-import '../../models/skill_data.dart';
 import '../../services/course_tracking_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
 import '../explore/explore_screen.dart';
-import '../roadmap/roadmap_detail_screen.dart';
 
 class MyRoadmapsScreen extends StatelessWidget {
   const MyRoadmapsScreen({super.key});
-
-  SkillItem _getMatchingSkill(EnrolledCourse course) {
-    final allSkills = SkillRepository.categories.expand((c) => c.skills);
-    return allSkills.firstWhere(
-      (s) => s.title.toLowerCase() == course.title.toLowerCase() ||
-             s.title.toLowerCase().contains(course.languageName.toLowerCase()),
-      orElse: () => SkillItem(
-        title: course.title,
-        category: course.category,
-        description: course.description,
-        keyCompetencies: const ['Core Principles', 'Architecture', 'Deployment'],
-        careerOutlook: 'High Demand',
-        averageSalary: '\$115,000 / yr',
-        assessmentQuestions: const [],
-      ),
-    );
-  }
 
   String _formatDate(DateTime dt) {
     const months = [
@@ -95,7 +76,7 @@ class MyRoadmapsScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.explore_rounded, size: 18),
-                          label: const Text('Explore Skills'),
+                          label: const Text('Explore Subjects'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.matchaBrew,
                             foregroundColor: AppTheme.white,
@@ -109,14 +90,21 @@ class MyRoadmapsScreen extends StatelessWidget {
                 );
               }
 
+              final completedRoadmaps = enrolledCourses
+                  .where((c) => c.phases.isNotEmpty && c.completedPhaseIndices.length == c.phases.length)
+                  .toList();
+              final runningRoadmaps = enrolledCourses
+                  .where((c) => !(c.phases.isNotEmpty && c.completedPhaseIndices.length == c.phases.length))
+                  .toList();
+              final orderedCourses = [...runningRoadmaps, ...completedRoadmaps];
+
               return ListView.separated(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                itemCount: enrolledCourses.length,
+                itemCount: orderedCourses.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 16),
                 itemBuilder: (context, index) {
-                  final course = enrolledCourses[index];
-                  final skill = _getMatchingSkill(course);
+                  final course = orderedCourses[index];
                   final levelStr = course.quizLevel ?? 'Beginner';
 
                   // Determine current stage & topic
@@ -136,9 +124,9 @@ class MyRoadmapsScreen extends StatelessWidget {
 
                   final isCompleted = course.phases.isNotEmpty &&
                       course.completedPhaseIndices.length == course.phases.length;
-                  final statusText = course.isActive
-                      ? 'Active'
-                      : (isCompleted ? 'Completed' : 'In Progress');
+                  final statusText = isCompleted
+                      ? 'Completed'
+                      : (course.isActive ? 'Running · Active' : 'Running');
 
                   return Container(
                     padding: const EdgeInsets.all(20),
@@ -291,49 +279,34 @@ class MyRoadmapsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-
                         // Actions
-                        Row(
-                          children: [
-                            if (!course.isActive) ...[
-                              OutlinedButton(
-                                onPressed: () {
-                                  CourseTrackingService.instance.setActiveCourse(course.title);
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: AppTheme.borderLight),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        if (!course.isActive) ...[
+                          const SizedBox(height: 16),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton(
+                              onPressed: () {
+                                CourseTrackingService.instance.setActiveCourse(course.title);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? AppTheme.borderDark
+                                      : AppTheme.borderLight,
                                 ),
-                                child: const Text(
-                                  'Set Active',
-                                  style: TextStyle(fontSize: 12, color: AppTheme.textPrimary),
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
-                              const SizedBox(width: 8),
-                            ],
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => RoadmapDetailScreen(skill: skill),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                                label: const Text('Open Roadmap'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.matchaBrew,
-                                  foregroundColor: AppTheme.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              child: Text(
+                                'Set Active',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ],
                     ),
                   );

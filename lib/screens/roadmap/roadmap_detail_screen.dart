@@ -406,7 +406,9 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                         ? AppTheme.matchaBrew
                                         : isCurrent
                                             ? AppTheme.almond
-                                            : AppTheme.inputFill,
+                                            : (Theme.of(context).brightness == Brightness.dark
+                                                ? Colors.white.withValues(alpha: 0.1)
+                                                : AppTheme.inputFill),
                                     child: isDone
                                         ? const Icon(Icons.check, color: AppTheme.white, size: 20)
                                         : Text(
@@ -415,7 +417,9 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                               fontWeight: FontWeight.bold,
                                               color: isCurrent
                                                   ? AppTheme.eclipse
-                                                  : AppTheme.textMuted,
+                                                  : (Theme.of(context).brightness == Brightness.dark
+                                                      ? Colors.white70
+                                                      : AppTheme.textMuted),
                                             ),
                                           ),
                                   ),
@@ -424,7 +428,11 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                   Container(
                                     width: 2,
                                     height: 72,
-                                    color: isDone ? AppTheme.matchaBrew : AppTheme.borderLight,
+                                    color: isDone
+                                        ? AppTheme.matchaBrew
+                                        : (Theme.of(context).brightness == Brightness.dark
+                                            ? AppTheme.borderDark
+                                            : AppTheme.borderLight),
                                   ),
                               ],
                             ),
@@ -453,14 +461,18 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.white,
+                                      color: Theme.of(context).cardColor,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
                                         color: isDone
-                                            ? AppTheme.matchaBrew
+                                            ? (Theme.of(context).brightness == Brightness.dark
+                                                ? AppTheme.matchaDarkAccent
+                                                : AppTheme.matchaBrew)
                                             : isCurrent
                                                 ? AppTheme.almond
-                                                : AppTheme.borderLight,
+                                                : (Theme.of(context).brightness == Brightness.dark
+                                                    ? AppTheme.borderDark
+                                                    : AppTheme.borderLight),
                                         width: isCurrent ? 1.8 : 1,
                                       ),
                                       boxShadow: [
@@ -484,8 +496,10 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.bold,
                                                   color: isDone
-                                                      ? AppTheme.matchaBrew
-                                                      : AppTheme.textPrimary,
+                                                      ? (Theme.of(context).brightness == Brightness.dark
+                                                          ? AppTheme.matchaDarkAccent
+                                                          : AppTheme.matchaBrew)
+                                                      : Theme.of(context).colorScheme.onSurface,
                                                   decoration: isDone
                                                       ? TextDecoration.lineThrough
                                                       : null,
@@ -497,9 +511,11 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                         const SizedBox(height: 6),
                                         Text(
                                           phase.description,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: AppTheme.textSecondary,
+                                            color: Theme.of(context).brightness == Brightness.dark
+                                                ? AppTheme.textSecondaryDark
+                                                : AppTheme.textSecondary,
                                             height: 1.3,
                                           ),
                                         ),
@@ -509,20 +525,23 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                             spacing: 4,
                                             runSpacing: 4,
                                             children: phase.topics.map((t) {
+                                              final isDark = Theme.of(context).brightness == Brightness.dark;
                                               return Container(
                                                 padding: const EdgeInsets.symmetric(
                                                   horizontal: 6,
                                                   vertical: 2,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme.inputFill,
+                                                  color: isDark
+                                                      ? Colors.white.withValues(alpha: 0.08)
+                                                      : AppTheme.inputFill,
                                                   borderRadius: BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
                                                   t,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 10,
-                                                    color: AppTheme.textPrimary,
+                                                    color: Theme.of(context).colorScheme.onSurface,
                                                   ),
                                                 ),
                                               );

@@ -66,7 +66,7 @@ class AssessmentIntroScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    '20 Questions • 34 Max Points • Weighted Evaluation',
+                    '15 Questions • 15 Total Marks',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -97,22 +97,22 @@ class AssessmentIntroScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
                       _BreakdownRow(
-                        title: '10 Easy Questions',
-                        weight: '1 pt each (10 pts total)',
+                        title: '6 Easy Questions',
+                        weight: '1 mark each (6 marks)',
                         badgeColor: Colors.teal,
                         dotColor: Colors.teal,
                       ),
                       const Divider(height: 20, color: AppTheme.inputFill),
                       _BreakdownRow(
-                        title: '6 Medium Questions',
-                        weight: '2 pts each (12 pts total)',
+                        title: '5 Medium Questions',
+                        weight: '1 mark each (5 marks)',
                         badgeColor: Colors.amber.shade800,
                         dotColor: Colors.amber.shade800,
                       ),
                       const Divider(height: 20, color: AppTheme.inputFill),
                       _BreakdownRow(
                         title: '4 Hard Questions',
-                        weight: '3 pts each (12 pts total)',
+                        weight: '1 mark each (4 marks)',
                         badgeColor: Colors.deepOrangeAccent,
                         dotColor: Colors.deepOrangeAccent,
                       ),

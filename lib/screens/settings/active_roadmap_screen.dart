@@ -97,7 +97,7 @@ class ActiveRoadmapScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.explore_rounded, size: 18),
-                          label: const Text('Explore Skills'),
+                          label: const Text('Explore Subjects'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.matchaBrew,
                             foregroundColor: AppTheme.white,

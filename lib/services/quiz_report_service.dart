@@ -79,20 +79,56 @@ class QuizPdfReport {
         'items': items.map((e) => e.toJson()).toList(),
       };
 
+  /// Returns (earnedMarks, totalMarks) normalized to 1 mark per question (15 total).
+  (int, int) get normalizedMarks {
+    if (items.isNotEmpty) {
+      final correct = items.where((i) => i.isCorrect).length;
+      return (correct, items.length);
+    }
+    if (totalPoints == 15) {
+      return (earnedPoints.clamp(0, 15), 15);
+    }
+    if (totalPoints > 0) {
+      final scaled = ((earnedPoints / totalPoints) * 15).round().clamp(0, 15);
+      return (scaled, 15);
+    }
+    final fromPct = ((scorePercentage / 100.0) * 15).round().clamp(0, 15);
+    return (fromPct, 15);
+  }
+
   factory QuizPdfReport.fromJson(Map<String, dynamic> json) {
+    final parsedItems = ((json['items'] as List?) ?? const [])
+        .map((e) => QuizPdfQuestionItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final rawEarned = (json['earnedPoints'] as num?)?.toInt() ?? 0;
+    final rawTotal = (json['totalPoints'] as num?)?.toInt() ?? 0;
+    final pct = (json['scorePercentage'] as num?)?.toInt() ?? 0;
+    final int normalizedTotal;
+    final int normalizedEarned;
+    if (parsedItems.isNotEmpty) {
+      normalizedTotal = parsedItems.length;
+      normalizedEarned = parsedItems.where((i) => i.isCorrect).length;
+    } else if (rawTotal == 15) {
+      normalizedTotal = 15;
+      normalizedEarned = rawEarned.clamp(0, 15);
+    } else if (rawTotal > 0) {
+      normalizedTotal = 15;
+      normalizedEarned = ((rawEarned / rawTotal) * 15).round().clamp(0, 15);
+    } else {
+      normalizedTotal = 15;
+      normalizedEarned = ((pct / 100.0) * 15).round().clamp(0, 15);
+    }
     return QuizPdfReport(
       subjectName: (json['subjectName'] as String?) ?? '',
       category: (json['category'] as String?) ?? 'General',
-      scorePercentage: (json['scorePercentage'] as num?)?.toInt() ?? 0,
-      earnedPoints: (json['earnedPoints'] as num?)?.toInt() ?? 0,
-      totalPoints: (json['totalPoints'] as num?)?.toInt() ?? 0,
+      scorePercentage: pct,
+      earnedPoints: normalizedEarned,
+      totalPoints: normalizedTotal,
       level: (json['level'] as String?) ?? 'Beginner',
       completedAt:
           DateTime.tryParse(json['completedAt']?.toString() ?? '') ??
               DateTime.now(),
-      items: ((json['items'] as List?) ?? const [])
-          .map((e) => QuizPdfQuestionItem.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
+      items: parsedItems,
     );
   }
 }
@@ -142,6 +178,50 @@ class QuizReportService {
   void resetInMemory() {
     _reports.clear();
     _loadedUserId = null;
+  }
+
+  Future<void> syncFromBackend([int? userId]) async {
+    final uid = userId ?? ApiService.instance.currentUserId;
+    await initFromLocal(uid);
+    final rows = await ApiService.instance.fetchQuizReports(uid);
+    if (rows == null || rows.isEmpty) return;
+
+    bool changed = false;
+    for (final row in rows) {
+      final rawReport = row['report_json'];
+      Map<String, dynamic>? reportMap;
+      if (rawReport is String && rawReport.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawReport);
+          if (decoded is Map) {
+            reportMap = Map<String, dynamic>.from(decoded);
+          }
+        } catch (_) {}
+      } else if (rawReport is Map) {
+        reportMap = Map<String, dynamic>.from(rawReport);
+      }
+      if (reportMap == null) continue;
+
+      final report = QuizPdfReport.fromJson(reportMap);
+      final key = (report.subjectName.isNotEmpty
+              ? report.subjectName
+              : (row['subject_name']?.toString() ?? ''))
+          .trim()
+          .toLowerCase();
+      if (key.isEmpty) continue;
+
+      final existing = _reports[key];
+      if (existing == null ||
+          (existing.items.isEmpty && report.items.isNotEmpty) ||
+          report.completedAt.isAfter(existing.completedAt)) {
+        _reports[key] = report;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      await _persistLocal(uid);
+    }
   }
 
   Future<void> clearAllLocalReports([int? userId]) async {
@@ -205,10 +285,11 @@ class QuizReportService {
 
   /// Generates a simple, clean PDF 1.4 document with questions, options, and answers.
   Uint8List generatePdfBytes(QuizPdfReport report) {
+    final (marksEarned, marksTotal) = report.normalizedMarks;
     final dateText = report.completedAt.toLocal().toString().split('.').first;
     final lines = <String>[
       '${report.subjectName} - Quiz Report',
-      'Score: ${report.scorePercentage}% (${report.earnedPoints}/${report.totalPoints})   Date: $dateText',
+      'Marks: $marksEarned/$marksTotal   Date: $dateText',
       '========================================================================',
       '',
     ];

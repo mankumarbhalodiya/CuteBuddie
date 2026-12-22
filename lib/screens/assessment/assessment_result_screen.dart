@@ -117,7 +117,7 @@ class AssessmentResultScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${result.earnedPoints} of ${result.totalPoints} weighted points earned',
+                        '${result.earnedPoints} / ${result.totalPoints} Marks',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

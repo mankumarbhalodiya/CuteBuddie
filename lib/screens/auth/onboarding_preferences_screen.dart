@@ -33,11 +33,14 @@ class _OnboardingPreferencesScreenState
   ];
 
   static const List<String> domainOptions = [
-    'Software & Web',
-    'AI & Data Science',
-    'Mobile Apps',
-    'Cloud & Security',
-    'UI/UX & Product',
+    'Technology & Programming',
+    'Computer Science',
+    'Mathematics',
+    'General Knowledge',
+    'Science',
+    'English & Communication',
+    'Aptitude & Reasoning',
+    'Business & Finance',
   ];
 
   late String _selectedRole;
@@ -51,8 +54,12 @@ class _OnboardingPreferencesScreenState
     super.initState();
     final session = LocalSessionService.instance;
     final prefs = SettingsService.instance.learningPreferences;
-    _selectedRole = session.userRole;
-    _selectedDomain = session.interestedDomain;
+    _selectedRole = roleOptions.contains(session.userRole)
+        ? session.userRole
+        : roleOptions.first;
+    _selectedDomain = domainOptions.contains(session.interestedDomain)
+        ? session.interestedDomain
+        : domainOptions.first;
     _selectedDailyTime = prefs.dailyLearningTime;
     _selectedExperience = prefs.experienceLevel;
   }

@@ -9,7 +9,6 @@ import '../../services/local_session_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ambient_background.dart';
-import 'security_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -219,13 +218,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showChangePasswordDialog() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const SecurityScreen()),
     );
   }
 
@@ -439,13 +431,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             title: const Text('Change Full Name', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                             trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                             onTap: () => _showChangeNameDialog(profile),
-                          ),
-                          const Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.borderLight),
-                          ListTile(
-                            leading: const Icon(Icons.lock_reset_rounded, color: AppTheme.matchaBrew),
-                            title: const Text('Change Password', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                            trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-                            onTap: _showChangePasswordDialog,
                           ),
                         ],
                       ),

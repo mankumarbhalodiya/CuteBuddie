@@ -60,7 +60,7 @@ class AssessmentHistoryScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Take a 20-question skill assessment from Explore to test your proficiency and track your progress here.',
+                          'Take a 15-question subject assessment from Explore to test your proficiency and track your progress here.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -76,7 +76,7 @@ class AssessmentHistoryScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.explore_rounded, size: 18),
-                          label: const Text('Explore Skills'),
+                          label: const Text('Explore Subjects'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.matchaBrew,
                             foregroundColor: AppTheme.white,
@@ -90,13 +90,25 @@ class AssessmentHistoryScreen extends StatelessWidget {
                 );
               }
 
+              // Keep one latest entry per subject so the same subject never appears twice
+              final seenSubjects = <String>{};
+              final uniqueHistory = <AssessmentResult>[];
+              final sorted = List<AssessmentResult>.from(history)
+                ..sort((a, b) => b.completedAt.compareTo(a.completedAt));
+              for (final r in sorted) {
+                final key = r.skillTitle.trim().toLowerCase();
+                if (seenSubjects.add(key)) {
+                  uniqueHistory.add(r);
+                }
+              }
+
               return ListView.separated(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                itemCount: history.length,
+                itemCount: uniqueHistory.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
-                  final item = history[index];
+                  final item = uniqueHistory[index];
                   final level = item.level;
 
                   Color levelColor;

@@ -49,11 +49,11 @@ class PrivacyScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Cutebuddie respects your privacy and commits to transparent data handling.\n\n'
-                      '• Local Storage: Currently, all quiz responses, score history, learning preferences, and roadmap milestones are stored exclusively on your local device.\n\n'
-                      '• Analytics & Tracking: No third-party ad networks or background location tracking trackers are present.\n\n'
-                      '• Account Sync: When cloud backend synchronization is released, all transmission will use TLS encryption and strict authentication boundaries.\n\n'
-                      '• Data Control: You can clear or reset your stored device data at any time from the Account Data tab.',
+                      'CuteBuddie respects your privacy and handles your account and learning data transparently.\n\n'
+                      '• Account Information: We collect your name, email address, and optional profile photo to personalize your experience and sync your account.\n\n'
+                      '• Learning & Quiz Data: Your enrolled subjects, roadmap milestones, daily practice streaks, and quiz scores are synced securely over HTTPS/TLS so you can access them across sessions.\n\n'
+                      '• No Ad Tracking: CuteBuddie does not use third-party advertising networks or background location tracking.\n\n'
+                      '• Account Deletion: You can permanently delete your account and all associated data anytime from Settings → Privacy & Security → Delete Account, or at cutebuddie.onrender.com/delete-account.',
                       style: TextStyle(
                         fontSize: 13,
                         color: Theme.of(context).brightness == Brightness.dark

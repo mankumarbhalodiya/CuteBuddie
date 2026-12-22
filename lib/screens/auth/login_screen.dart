@@ -139,6 +139,7 @@ class _LoginScreenState extends State<LoginScreen>
       SettingsService.instance.syncFromBackend(userId),
       CourseTrackingService.instance.syncFromBackend(userId),
       AssessmentRepository.instance.syncFromBackend(userId),
+      QuizReportService.instance.syncFromBackend(userId),
     ]).then((_) {
       SettingsService.instance.recalculateLearningLevel();
     }).catchError((_) {});

@@ -235,15 +235,21 @@ class _SubjectRoadmapDetailScreenState
                                 height: 46,
                                 child: ElevatedButton.icon(
                                   onPressed: () => _openQuizPdf(context, current),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppTheme.matchaBrew,
+                                    foregroundColor: Colors.white,
+                                  ),
                                   icon: const Icon(
                                     Icons.picture_as_pdf_rounded,
                                     size: 18,
+                                    color: Colors.white,
                                   ),
-                                  label: Text(
-                                    'View Quiz PDF (${current.quizScore ?? QuizReportService.instance.getReportForSubject(current.title)?.scorePercentage ?? 0}%)',
-                                    style: const TextStyle(
+                                  label: const Text(
+                                    'View Quiz PDF',
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),

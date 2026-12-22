@@ -100,13 +100,18 @@ class QuizPdfViewerScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: scoreBoxBorder),
                   ),
-                  child: Text(
-                    'Score: ${report.scorePercentage}% (${report.earnedPoints}/${report.totalPoints} pts) · Completed: ${report.completedAt.toLocal().toString().split('.').first}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: primaryText,
-                    ),
+                  child: Builder(
+                    builder: (_) {
+                      final (marksEarned, marksTotal) = report.normalizedMarks;
+                      return Text(
+                        'Marks: $marksEarned/$marksTotal · Completed: ${report.completedAt.toLocal().toString().split('.').first}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: primaryText,
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const Divider(height: 28),
