@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../../repositories/assessment_repository.dart';
 import '../../services/api_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../services/local_session_service.dart';
@@ -117,19 +118,26 @@ class _LoginScreenState extends State<LoginScreen>
       authToken: res['token'] as String?,
     );
 
-    final cur = SettingsService.instance.userProfile;
-    SettingsService.instance.updateUserProfile(
-      cur.copyWith(
-        email: resolvedEmail,
-        username: resolvedName,
-        avatarUrl: (user['avatarUrl'] as String?) ?? cur.avatarUrl,
-      ),
+    await Future.wait([
+      SettingsService.instance.loadLocalCache(),
+      CourseTrackingService.instance.initFromLocal(userId),
+      AssessmentRepository.instance.initFromLocal(userId),
+    ]);
+
+    SettingsService.instance.applyAuthenticatedUser(
+      username: resolvedName,
+      email: resolvedEmail,
+      remoteAvatarUrl: user['avatarUrl'] as String?,
     );
 
-    await Future.wait([
+    // Sync from backend in the background so the user is never stuck waiting on the login screen
+    Future.wait([
       SettingsService.instance.syncFromBackend(userId),
       CourseTrackingService.instance.syncFromBackend(userId),
-    ]);
+      AssessmentRepository.instance.syncFromBackend(userId),
+    ]).then((_) {
+      SettingsService.instance.recalculateLearningLevel();
+    }).catchError((_) {});
 
     if (!mounted) return;
     _setLoadingState(false);
@@ -232,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen>
       return;
     }
 
-    if (mounted) setState(() => _isLoading = true);
+    if (mounted) _setLoadingState(true);
     ApiService.instance.setCurrentUserId(userId);
     ApiService.instance.setAuthToken(token);
     await _completeAuthSuccess(
@@ -254,7 +262,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _handleSocialAuth(String provider) async {
-    setState(() => _isLoading = true);
+    _setLoadingState(true);
     try {
       if (provider == 'Google') {
         if (!kIsWeb) {

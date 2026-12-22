@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,7 +27,12 @@ class SettingsService {
 
   static final SettingsService instance = SettingsService._internal();
   static const String _fontScaleKey = 'cutebuddie_font_scale';
+  static const String _avatarKeyPrefix = 'profile_avatar_v1_';
+  static const String _prefsKeyPrefix = 'learning_prefs_v1_';
+  static const String _notifsKeyPrefix = 'notif_settings_v1_';
   final SettingsRepository _repository = SettingsRepository.instance;
+  DateTime? _lastProfileEditAt;
+  bool _pendingProfileUpload = false;
 
   late final ValueNotifier<UserProfile> _profileNotifier;
   late final ValueNotifier<LearningPreferences> _preferencesNotifier;
@@ -73,22 +81,92 @@ class SettingsService {
     } catch (_) {}
 
     if (session.isLoggedIn && session.email != null) {
+      String? cachedAvatar;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        cachedAvatar = prefs.getString('$_avatarKeyPrefix${session.userId}');
+        final rawPrefs = prefs.getString('$_prefsKeyPrefix${session.userId}');
+        if (rawPrefs != null && rawPrefs.isNotEmpty) {
+          final parsedPrefs = LearningPreferences.fromMap(
+            Map<String, dynamic>.from(jsonDecode(rawPrefs) as Map),
+          );
+          _repository.updateLearningPreferences(parsedPrefs);
+          _preferencesNotifier.value = parsedPrefs;
+        }
+        final rawNotifs = prefs.getString('$_notifsKeyPrefix${session.userId}');
+        if (rawNotifs != null && rawNotifs.isNotEmpty) {
+          final parsedNotifs = NotificationSettings.fromMap(
+            Map<String, dynamic>.from(jsonDecode(rawNotifs) as Map),
+          );
+          _repository.updateNotificationSettings(parsedNotifs);
+          _notificationsNotifier.value = parsedNotifs;
+        }
+      } catch (_) {}
       final updated = _repository.userProfile.copyWith(
         username: session.username ?? _repository.userProfile.username,
         email: session.email,
+        avatarUrl: (cachedAvatar != null && cachedAvatar.isNotEmpty)
+            ? cachedAvatar
+            : _repository.userProfile.avatarUrl,
       );
       _repository.updateUserProfile(updated);
       _profileNotifier.value = updated;
     }
   }
 
+  Future<void> _saveLocalAvatar(int userId, String avatarUrl) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$_avatarKeyPrefix$userId', avatarUrl);
+    } catch (_) {}
+  }
+
   /// Loads profile and settings from backend MySQL if available
   Future<void> syncFromBackend([int? userId]) async {
     final uid = userId ?? ApiService.instance.currentUserId;
+    if (_pendingProfileUpload) {
+      final pushed = await ApiService.instance.updateUserProfile(_profileNotifier.value, uid);
+      if (pushed) {
+        _pendingProfileUpload = false;
+      }
+    }
     final profile = await ApiService.instance.fetchUserProfile(uid);
     if (profile != null) {
-      _repository.updateUserProfile(profile);
-      _profileNotifier.value = profile;
+      // Avoid overwriting a just-edited local profile (e.g. returning from device image picker)
+      final recentlyEdited = _lastProfileEditAt != null &&
+          DateTime.now().difference(_lastProfileEditAt!) < const Duration(seconds: 15);
+      if (!_pendingProfileUpload && !recentlyEdited) {
+        final localAvatar = _profileNotifier.value.avatarUrl.trim();
+        final remoteAvatar = profile.avatarUrl.trim();
+        final hasValidLocalFile = !kIsWeb &&
+            localAvatar.isNotEmpty &&
+            !localAvatar.startsWith('preset:') &&
+            !localAvatar.startsWith('http://') &&
+            !localAvatar.startsWith('https://') &&
+            File(localAvatar).existsSync();
+        final remoteIsLocalMissing = !kIsWeb &&
+            remoteAvatar.isNotEmpty &&
+            !remoteAvatar.startsWith('preset:') &&
+            !remoteAvatar.startsWith('http://') &&
+            !remoteAvatar.startsWith('https://') &&
+            !File(remoteAvatar).existsSync();
+
+        String resolvedAvatar;
+        if (hasValidLocalFile && (remoteAvatar.isEmpty || remoteIsLocalMissing || remoteAvatar.startsWith('http'))) {
+          resolvedAvatar = localAvatar;
+        } else if (remoteAvatar.isNotEmpty && !remoteIsLocalMissing) {
+          resolvedAvatar = remoteAvatar;
+        } else {
+          resolvedAvatar = localAvatar;
+        }
+
+        final merged = profile.copyWith(avatarUrl: resolvedAvatar);
+        _repository.updateUserProfile(merged);
+        _profileNotifier.value = merged;
+        if (resolvedAvatar.isNotEmpty) {
+          await _saveLocalAvatar(uid, resolvedAvatar);
+        }
+      }
     }
     final settings = await ApiService.instance.fetchUserSettings(uid);
     if (settings != null) {
@@ -114,6 +192,7 @@ class SettingsService {
         );
         _repository.updateLearningPreferences(prefs);
         _preferencesNotifier.value = prefs;
+        _saveLocalPrefs(uid, prefs);
       }
       if (settings['notificationSettings'] != null) {
         final notifs = NotificationSettings.fromMap(
@@ -121,6 +200,7 @@ class SettingsService {
         );
         _repository.updateNotificationSettings(notifs);
         _notificationsNotifier.value = notifs;
+        _saveLocalNotifs(uid, notifs);
         NotificationService.instance.syncScheduledReminders();
       }
       final remoteRole = settings['userRole'] as String?;
@@ -138,15 +218,64 @@ class SettingsService {
     }
   }
 
+  /// Applies authenticated user details on sign-in without overwriting a saved local device avatar.
+  void applyAuthenticatedUser({
+    required String username,
+    required String email,
+    String? remoteAvatarUrl,
+  }) {
+    final cur = _profileNotifier.value;
+    final currentAvatar = cur.avatarUrl.trim();
+    final hasLocalAvatar = currentAvatar.isNotEmpty &&
+        (currentAvatar.startsWith('preset:') ||
+            (!kIsWeb &&
+                !currentAvatar.startsWith('http://') &&
+                !currentAvatar.startsWith('https://') &&
+                File(currentAvatar).existsSync()));
+    final nextAvatar = hasLocalAvatar
+        ? currentAvatar
+        : ((remoteAvatarUrl != null && remoteAvatarUrl.trim().isNotEmpty)
+            ? remoteAvatarUrl.trim()
+            : currentAvatar);
+    final updated = cur.copyWith(
+      username: username,
+      email: email,
+      avatarUrl: nextAvatar,
+    );
+    _repository.updateUserProfile(updated);
+    _profileNotifier.value = updated;
+  }
+
   void updateUserProfile(UserProfile newProfile) {
+    _lastProfileEditAt = DateTime.now();
+    _pendingProfileUpload = true;
     _repository.updateUserProfile(newProfile);
     _profileNotifier.value = newProfile;
-    ApiService.instance.updateUserProfile(newProfile);
+    final uid = ApiService.instance.currentUserId;
+    _saveLocalAvatar(uid, newProfile.avatarUrl);
+    ApiService.instance.updateUserProfile(newProfile, uid).then((ok) {
+      if (ok) _pendingProfileUpload = false;
+    });
+  }
+
+  Future<void> _saveLocalPrefs(int userId, LearningPreferences lp) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$_prefsKeyPrefix$userId', jsonEncode(lp.toMap()));
+    } catch (_) {}
+  }
+
+  Future<void> _saveLocalNotifs(int userId, NotificationSettings ns) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$_notifsKeyPrefix$userId', jsonEncode(ns.toMap()));
+    } catch (_) {}
   }
 
   void updateLearningPreferences(LearningPreferences newPrefs) {
     _repository.updateLearningPreferences(newPrefs);
     _preferencesNotifier.value = newPrefs;
+    _saveLocalPrefs(ApiService.instance.currentUserId, newPrefs);
     ApiService.instance.updateUserSettings(learningPreferences: newPrefs);
   }
 
@@ -158,6 +287,7 @@ class SettingsService {
   }) async {
     _repository.updateLearningPreferences(newPrefs);
     _preferencesNotifier.value = newPrefs;
+    await _saveLocalPrefs(userId, newPrefs);
     await LocalSessionService.instance.saveOnboardingProfile(
       userId: userId,
       role: role,
@@ -174,6 +304,7 @@ class SettingsService {
   void updateNotificationSettings(NotificationSettings newSettings) {
     _repository.updateNotificationSettings(newSettings);
     _notificationsNotifier.value = newSettings;
+    _saveLocalNotifs(ApiService.instance.currentUserId, newSettings);
     ApiService.instance.updateUserSettings(notificationSettings: newSettings);
     NotificationService.instance.syncScheduledReminders();
   }
@@ -294,18 +425,22 @@ class SettingsService {
     LocalSessionService.instance.clearSession();
     ApiService.instance.setCurrentUserId(1);
     ApiService.instance.setAuthToken(null);
+    _pendingProfileUpload = false;
+    _lastProfileEditAt = null;
     _repository.resetAll();
     _profileNotifier.value = _repository.userProfile;
     _preferencesNotifier.value = _repository.learningPreferences;
     _notificationsNotifier.value = _repository.notificationSettings;
     _themeModeNotifier.value = _repository.themeMode;
     _languageNotifier.value = _repository.language;
+    AssessmentService.instance.resetInMemory();
+    CourseTrackingService.instance.resetInMemory();
   }
 
   void clearAllLocalData() {
     deleteLocalAccountData();
-    AssessmentService.instance.clearHistory();
-    CourseTrackingService.instance.clearAllCourses();
+    AssessmentService.instance.resetInMemory();
+    CourseTrackingService.instance.resetInMemory();
   }
 
   /// Permanently deletes the user's account in MySQL and clears all local & Google session data.

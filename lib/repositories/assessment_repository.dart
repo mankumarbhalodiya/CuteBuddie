@@ -1,28 +1,146 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/assessment.dart';
 import '../models/assessment_result.dart';
 import '../models/question.dart';
 import '../models/skill_data.dart';
+import '../services/api_service.dart';
 
 class AssessmentRepository {
   AssessmentRepository._internal();
   static final AssessmentRepository instance = AssessmentRepository._internal();
+  static const String _prefsKeyPrefix = 'assessment_history_v1_';
 
   final List<AssessmentResult> _history = [];
   final ValueNotifier<List<AssessmentResult>> historyNotifier = ValueNotifier<List<AssessmentResult>>([]);
   final Map<String, Set<String>> _seenQuestionIdsBySkill = {};
   final Random _random = Random();
+  int? _loadedUserId;
 
   List<AssessmentResult> get history => List.unmodifiable(_history);
+
+  String _storageKey(int userId) => '$_prefsKeyPrefix$userId';
+
+  Future<void> initFromLocal([int? userId]) async {
+    final uid = userId ?? ApiService.instance.currentUserId;
+    if (_loadedUserId == uid && _history.isNotEmpty) return;
+    _loadedUserId = uid;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey(uid));
+      _history.clear();
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List;
+        for (final item in decoded) {
+          if (item is Map) {
+            _history.add(
+              AssessmentResult.fromMap(Map<String, dynamic>.from(item)),
+            );
+          }
+        }
+      }
+      historyNotifier.value = List.from(_history);
+    } catch (e) {
+      debugPrint('[AssessmentRepository] initFromLocal skipped: $e');
+    }
+  }
+
+  Future<void> _persistLocal([int? userId]) async {
+    final uid = userId ?? _loadedUserId ?? ApiService.instance.currentUserId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(_history.map((r) => r.toMap()).toList());
+      await prefs.setString(_storageKey(uid), encoded);
+    } catch (e) {
+      debugPrint('[AssessmentRepository] persistLocal skipped: $e');
+    }
+  }
+
+  Future<void> syncFromBackend([int? userId]) async {
+    final uid = userId ?? ApiService.instance.currentUserId;
+    await initFromLocal(uid);
+    final rows = await ApiService.instance.fetchAssessmentResults(uid);
+    if (rows == null || rows.isEmpty) return;
+
+    final existingKeys = _history
+        .map((r) =>
+            '${r.skillTitle.toLowerCase().trim()}|${r.earnedPoints}|${r.totalPoints}|${r.completedAt.toIso8601String().substring(0, 16)}')
+        .toSet();
+
+    bool added = false;
+    for (final row in rows) {
+      final title = ((row['skill_name'] as String?) ?? '').trim();
+      if (title.isEmpty) continue;
+      final earned = (row['score'] as num?)?.toInt() ?? 0;
+      final total = (row['total_score'] as num?)?.toInt() ?? 0;
+      final pct = (row['percentage'] as num?)?.toDouble() ?? 0.0;
+      final levelStr = ((row['level'] as String?) ?? 'Beginner').toLowerCase();
+      final level = SkillLevel.values.firstWhere(
+        (l) => l.name == levelStr,
+        orElse: () => SkillLevel.beginner,
+      );
+      final completedAt =
+          DateTime.tryParse(row['completed_at']?.toString() ?? '') ??
+              DateTime.now();
+      final dedupKey =
+          '${title.toLowerCase()}|$earned|$total|${completedAt.toIso8601String().substring(0, 16)}';
+      if (existingKeys.contains(dedupKey)) continue;
+      existingKeys.add(dedupKey);
+
+      const zeroPerf = DifficultyPerformance(
+        totalQuestions: 0,
+        correctQuestions: 0,
+        totalPoints: 0,
+        earnedPoints: 0,
+        percentage: 0,
+      );
+      _history.add(
+        AssessmentResult(
+          id: 'remote_${row['id'] ?? completedAt.millisecondsSinceEpoch}',
+          skillTitle: title,
+          skillCategory: (row['category'] as String?) ?? 'General',
+          completedAt: completedAt,
+          totalPoints: total,
+          earnedPoints: earned,
+          percentage: pct,
+          level: level,
+          easyPerformance: zeroPerf,
+          mediumPerformance: zeroPerf,
+          hardPerformance: zeroPerf,
+          topicPerformances: const [],
+          strongTopics: const [],
+          moderateTopics: const [],
+          weakTopics: const [],
+          recommendedNextSteps: const [],
+        ),
+      );
+      added = true;
+    }
+
+    if (added) {
+      _history.sort((a, b) => b.completedAt.compareTo(a.completedAt));
+      historyNotifier.value = List.from(_history);
+      await _persistLocal(uid);
+    }
+  }
 
   void saveResult(AssessmentResult result) {
     _history.insert(0, result);
     historyNotifier.value = List.from(_history);
+    _persistLocal();
   }
 
   void clearHistory() {
     _history.clear();
+    historyNotifier.value = [];
+    _persistLocal();
+  }
+
+  void resetInMemory() {
+    _history.clear();
+    _loadedUserId = null;
     historyNotifier.value = [];
   }
 
@@ -33,6 +151,7 @@ class AssessmentRepository {
         res.skillTitle.toLowerCase().contains(clean) ||
         clean.contains(res.skillTitle.toLowerCase()));
     historyNotifier.value = List.from(_history);
+    _persistLocal();
   }
 
   AssessmentResult? getLatestResultForSkill(String skillTitle) {

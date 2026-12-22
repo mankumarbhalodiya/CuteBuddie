@@ -220,7 +220,7 @@ class ApiService {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl/profile/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -241,7 +241,7 @@ class ApiService {
             headers: _headers,
             body: jsonEncode(profile.toMap()),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       return response.statusCode == 200;
     } catch (e) {
@@ -315,7 +315,7 @@ class ApiService {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl/roadmaps/$uid'), headers: _headers)
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       if (response.statusCode == 200) {
         final list = jsonDecode(response.body) as List;
@@ -355,7 +355,7 @@ class ApiService {
               if (stages != null) 'stages': stages,
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
@@ -518,13 +518,34 @@ class ApiService {
               'topicBreakdown': topicBreakdown ?? [],
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
       debugPrint('[ApiService] saveAssessmentResult failed: $e');
       return false;
     }
+  }
+
+  Future<List<Map<String, dynamic>>?> fetchAssessmentResults([int? userId]) async {
+    final uid = userId ?? _currentUserId;
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$_baseUrl/assessment-results/$uid'),
+            headers: _headers,
+          )
+          .timeout(_requestTimeout);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchAssessmentResults failed: $e');
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------

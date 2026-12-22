@@ -124,4 +124,8 @@ class AssessmentService {
   void clearHistory() {
     _repository.clearHistory();
   }
+
+  void resetInMemory() {
+    _repository.resetInMemory();
+  }
 }

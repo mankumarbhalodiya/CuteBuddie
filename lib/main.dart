@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'repositories/assessment_repository.dart';
 import 'screens/splash_screen.dart';
 import 'services/course_tracking_service.dart';
 import 'services/daily_practice_service.dart';
+import 'services/local_session_service.dart';
 import 'services/notification_service.dart';
 import 'services/quiz_report_service.dart';
 import 'services/settings_service.dart';
@@ -10,16 +12,25 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SettingsService.instance.loadLocalCache();
-  await DailyPracticeService.instance.initFromLocal();
-  await QuizReportService.instance.initFromLocal();
+  await Future.wait([
+    CourseTrackingService.instance.initFromLocal(),
+    AssessmentRepository.instance.initFromLocal(),
+    DailyPracticeService.instance.initFromLocal(),
+    QuizReportService.instance.initFromLocal(),
+  ]);
   _syncAllFromBackend();
   runApp(const CutebuddieApp());
 }
 
 Future<void> _syncAllFromBackend() async {
+  final session = LocalSessionService.instance;
+  if (!session.isLoggedIn || (session.authToken?.isEmpty ?? true)) {
+    return;
+  }
   await Future.wait([
     SettingsService.instance.syncFromBackend(),
     CourseTrackingService.instance.syncFromBackend(),
+    AssessmentRepository.instance.syncFromBackend(),
   ]);
   await DailyPracticeService.instance.syncForEnrolledCourses(
     CourseTrackingService.instance.enrolledCourses,

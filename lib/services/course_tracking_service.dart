@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/course_roadmap.dart';
 import '../models/language_resource.dart';
 import '../models/skill_data.dart';
@@ -15,10 +17,104 @@ class CourseTrackingService {
   }
 
   static final CourseTrackingService instance = CourseTrackingService._internal();
+  static const String _prefsKeyPrefix = 'enrolled_courses_v1_';
+  static const String _pendingKeyPrefix = 'enrolled_courses_pending_v1_';
 
   final List<EnrolledCourse> _enrolledCourses = [];
+  final Set<String> _pendingUploadKeys = {};
   final ValueNotifier<List<EnrolledCourse>> enrolledCoursesNotifier =
       ValueNotifier<List<EnrolledCourse>>([]);
+  int? _loadedUserId;
+
+  String _storageKey(int userId) => '$_prefsKeyPrefix$userId';
+  String _pendingKey(int userId) => '$_pendingKeyPrefix$userId';
+
+  Future<void> initFromLocal([int? userId]) async {
+    final uid = userId ?? ApiService.instance.currentUserId;
+    if (_loadedUserId == uid && _enrolledCourses.isNotEmpty) return;
+    _loadedUserId = uid;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey(uid));
+      final pending = prefs.getStringList(_pendingKey(uid)) ?? const [];
+      _pendingUploadKeys
+        ..clear()
+        ..addAll(pending);
+
+      _enrolledCourses.clear();
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List;
+        for (final item in decoded) {
+          if (item is Map) {
+            final course = EnrolledCourse.fromJson(
+              Map<String, dynamic>.from(item),
+            );
+            if (course.title.trim().isNotEmpty) {
+              _enrolledCourses.add(course);
+            }
+          }
+        }
+      }
+      enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+      final currentActive = activeCourse;
+      if (currentActive != null) {
+        _syncActiveSkill(currentActive);
+      }
+    } catch (e) {
+      debugPrint('[CourseTrackingService] initFromLocal skipped: $e');
+    }
+  }
+
+  Future<void> _persistLocal([int? userId]) async {
+    final uid = userId ?? _loadedUserId ?? ApiService.instance.currentUserId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(_enrolledCourses.map((c) => c.toJson()).toList());
+      await prefs.setString(_storageKey(uid), encoded);
+      await prefs.setStringList(_pendingKey(uid), _pendingUploadKeys.toList());
+    } catch (e) {
+      debugPrint('[CourseTrackingService] persistLocal skipped: $e');
+    }
+  }
+
+  Future<void> _syncCourseToBackend(EnrolledCourse course, int uid) async {
+    final key = course.title.toLowerCase().trim();
+    _pendingUploadKeys.add(key);
+    await _persistLocal(uid);
+
+    final ok = await ApiService.instance.enrollCourse(
+      courseId: course.id,
+      title: course.title,
+      languageName: course.languageName,
+      category: course.category,
+      description: course.description,
+      difficulty: course.difficulty,
+      totalEstimatedHours: course.totalEstimatedHours,
+      completedPhaseIndices: course.completedPhaseIndices.toList(),
+      stages: [
+        for (int i = 0; i < course.phases.length; i++)
+          {
+            'title': course.phases[i].title,
+            'description': course.phases[i].description,
+            'status': course.completedPhaseIndices.contains(i) ? 'Completed' : 'Not Started',
+          }
+      ],
+      isActive: course.isActive,
+      userId: uid,
+    );
+    if (ok) {
+      if (course.completedPhaseIndices.isNotEmpty) {
+        await ApiService.instance.updateMilestoneProgress(
+          courseId: course.id,
+          title: course.title,
+          completedPhaseIndices: course.completedPhaseIndices.toList(),
+          userId: uid,
+        );
+      }
+      _pendingUploadKeys.remove(key);
+      await _persistLocal(uid);
+    }
+  }
 
   List<EnrolledCourse> get enrolledCourses => List.unmodifiable(_enrolledCourses);
 
@@ -81,25 +177,7 @@ class CourseTrackingService {
       _syncActiveSkill(course);
     }
 
-    ApiService.instance.enrollCourse(
-      courseId: course.id,
-      title: course.title,
-      languageName: course.languageName,
-      category: course.category,
-      description: course.description,
-      difficulty: course.difficulty,
-      totalEstimatedHours: course.totalEstimatedHours,
-      completedPhaseIndices: course.completedPhaseIndices.toList(),
-      stages: [
-        for (int i = 0; i < course.phases.length; i++)
-          {
-            'title': course.phases[i].title,
-            'description': course.phases[i].description,
-            'status': course.completedPhaseIndices.contains(i) ? 'Completed' : 'Not Started',
-          }
-      ],
-      isActive: course.isActive,
-    );
+    _syncCourseToBackend(course, ApiService.instance.currentUserId);
   }
 
   void enrollCustomCourse(EnrolledCourse course) {
@@ -130,24 +208,7 @@ class CourseTrackingService {
       ),
     );
     _syncActiveSkill(course);
-    ApiService.instance.enrollCourse(
-      courseId: course.id,
-      title: course.title,
-      languageName: course.languageName,
-      category: course.category,
-      description: course.description,
-      difficulty: course.difficulty,
-      totalEstimatedHours: course.totalEstimatedHours,
-      stages: [
-        for (int i = 0; i < course.phases.length; i++)
-          {
-            'title': course.phases[i].title,
-            'description': course.phases[i].description,
-            'status': course.completedPhaseIndices.contains(i) ? 'Completed' : 'Not Started',
-          }
-      ],
-      isActive: course.isActive,
-    );
+    _syncCourseToBackend(course, ApiService.instance.currentUserId);
   }
 
   void unenroll(String skillTitle) {
@@ -188,6 +249,10 @@ class CourseTrackingService {
     }
 
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    for (final c in removed) {
+      _pendingUploadKeys.remove(c.title.toLowerCase().trim());
+    }
+    _persistLocal();
 
     for (final course in removed) {
       ApiService.instance.unenrollCourse(
@@ -217,6 +282,7 @@ class CourseTrackingService {
       completedPhaseIndices: updatedCompleted,
     );
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    _persistLocal();
     ApiService.instance.updateMilestoneProgress(
       courseId: _enrolledCourses[index].id,
       title: _enrolledCourses[index].title,
@@ -286,6 +352,7 @@ class CourseTrackingService {
       completedTopicKeys: updatedTopics,
     );
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    _persistLocal();
     ApiService.instance.updateMilestoneProgress(
       courseId: _enrolledCourses[index].id,
       title: _enrolledCourses[index].title,
@@ -353,10 +420,15 @@ class CourseTrackingService {
     );
 
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    final updatedCourse = index != -1 ? _enrolledCourses[index] : _enrolledCourses.last;
+    _persistLocal();
+    if (index == -1 || _pendingUploadKeys.contains(updatedCourse.title.toLowerCase().trim())) {
+      _syncCourseToBackend(updatedCourse, ApiService.instance.currentUserId);
+    }
     ApiService.instance.saveQuizScore(
-      courseId: index != -1 ? _enrolledCourses[index].id : _enrolledCourses.last.id,
+      courseId: updatedCourse.id,
       title: skillTitle,
-      category: index != -1 ? _enrolledCourses[index].category : _enrolledCourses.last.category,
+      category: updatedCourse.category,
       quizScore: percentage,
       quizEarnedPoints: earnedPoints,
       quizTotalPoints: totalPoints,
@@ -379,13 +451,33 @@ class CourseTrackingService {
 
   /// Syncs enrolled courses, milestone progress, and quiz scores from MySQL
   Future<void> syncFromBackend([int? userId]) async {
-    final rows = await ApiService.instance.fetchEnrolledCourses(
-      userId ?? ApiService.instance.currentUserId,
-    );
+    final uid = userId ?? ApiService.instance.currentUserId;
+    await initFromLocal(uid);
+    await AssessmentRepository.instance.syncFromBackend(uid);
+
+    // Retry any courses that were enrolled locally while offline or during cold start
+    if (_pendingUploadKeys.isNotEmpty) {
+      final pendingCourses = _enrolledCourses
+          .where((c) => _pendingUploadKeys.contains(c.title.toLowerCase().trim()))
+          .toList();
+      for (final c in pendingCourses) {
+        await _syncCourseToBackend(c, uid);
+      }
+    }
+
+    final rows = await ApiService.instance.fetchEnrolledCourses(uid);
     if (rows == null) return;
+
+    final localByKey = <String, EnrolledCourse>{
+      for (final c in _enrolledCourses) c.title.toLowerCase().trim(): c,
+    };
+
     if (rows.isEmpty) {
-      _enrolledCourses.clear();
-      enrolledCoursesNotifier.value = const [];
+      if (_enrolledCourses.isNotEmpty) {
+        for (final c in List<EnrolledCourse>.from(_enrolledCourses)) {
+          await _syncCourseToBackend(c, uid);
+        }
+      }
       return;
     }
 
@@ -411,6 +503,15 @@ class CourseTrackingService {
       final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
       final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
       final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();
+      final existingLocal = localByKey[dedupKey];
+      final mergedPhases = {
+        ...completedSet,
+        if (existingLocal != null) ...existingLocal.completedPhaseIndices,
+      };
+      final remoteQuiz = AssessmentRepository.instance.getLatestResultForSkill(
+            title.isNotEmpty ? title : langName,
+          ) ??
+          AssessmentRepository.instance.getLatestResultForSkill(langName);
 
       synced.add(template.copyWith(
         id: row['id']?.toString() ?? template.id,
@@ -423,15 +524,30 @@ class CourseTrackingService {
         difficulty: (row['level'] as String?) ?? template.difficulty,
         totalEstimatedHours: (row['totalEstimatedHours'] as num?)?.toInt() ?? template.totalEstimatedHours,
         enrolledAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? template.enrolledAt,
-        completedPhaseIndices: completedSet,
+        completedPhaseIndices: mergedPhases,
+        completedTopicKeys: existingLocal?.completedTopicKeys ?? const {},
+        quizScore: existingLocal?.quizScore ?? remoteQuiz?.percentage.round(),
+        quizEarnedPoints: existingLocal?.quizEarnedPoints ?? remoteQuiz?.earnedPoints,
+        quizTotalPoints: existingLocal?.quizTotalPoints ?? remoteQuiz?.totalPoints,
+        quizLevel: existingLocal?.quizLevel ?? remoteQuiz?.level.displayName,
+        quizCompletedAt: existingLocal?.quizCompletedAt ?? remoteQuiz?.completedAt,
         isActive: row['isActive'] == true || row['is_active'] == 1,
       ));
+    }
+
+    // Keep any local course still pending upload to backend
+    for (final c in _enrolledCourses) {
+      final k = c.title.toLowerCase().trim();
+      if (_pendingUploadKeys.contains(k) && !seenTitles.contains(k)) {
+        synced.add(c);
+      }
     }
 
     _enrolledCourses
       ..clear()
       ..addAll(synced);
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    await _persistLocal(uid);
 
     final currentActive = activeCourse;
     if (currentActive != null) {
@@ -451,8 +567,10 @@ class CourseTrackingService {
       }
     }
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    _persistLocal();
     if (activeId != null) {
-      ApiService.instance.setActiveCourse(courseId: activeId);
+      final activeTitle = _enrolledCourses.firstWhere((c) => c.id == activeId).title;
+      ApiService.instance.setActiveCourse(courseId: activeId, title: activeTitle);
     }
   }
 
@@ -509,12 +627,22 @@ class CourseTrackingService {
         clearQuiz: true,
       );
       enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+      _persistLocal();
     }
     AssessmentRepository.instance.removeResultsForSkill(skillTitle);
   }
 
   void clearAllCourses() {
     _enrolledCourses.clear();
+    _pendingUploadKeys.clear();
+    enrolledCoursesNotifier.value = [];
+    _persistLocal();
+  }
+
+  void resetInMemory() {
+    _enrolledCourses.clear();
+    _pendingUploadKeys.clear();
+    _loadedUserId = null;
     enrolledCoursesNotifier.value = [];
   }
 

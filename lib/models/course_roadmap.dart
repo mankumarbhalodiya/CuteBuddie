@@ -32,6 +32,28 @@ class RoadmapPhase {
       isCompleted: isCompleted ?? this.isCompleted,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'number': number,
+        'title': title,
+        'description': description,
+        'topics': topics,
+        'estimatedHours': estimatedHours,
+        'isCompleted': isCompleted,
+      };
+
+  factory RoadmapPhase.fromJson(Map<String, dynamic> json) {
+    return RoadmapPhase(
+      number: (json['number'] as num?)?.toInt() ?? 1,
+      title: (json['title'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      topics: ((json['topics'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      estimatedHours: (json['estimatedHours'] as num?)?.toInt() ?? 12,
+      isCompleted: json['isCompleted'] == true,
+    );
+  }
 }
 
 class EnrolledCourse {
@@ -179,6 +201,57 @@ class EnrolledCourse {
       quizLevel: clearQuiz ? null : (quizLevel ?? this.quizLevel),
       quizCompletedAt: clearQuiz ? null : (quizCompletedAt ?? this.quizCompletedAt),
       isActive: isActive ?? this.isActive,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'languageName': languageName,
+        'category': category,
+        'description': description,
+        'difficulty': difficulty,
+        'totalEstimatedHours': totalEstimatedHours,
+        'enrolledAt': enrolledAt.toIso8601String(),
+        'phases': phases.map((p) => p.toJson()).toList(),
+        'completedPhaseIndices': completedPhaseIndices.toList(),
+        'completedTopicKeys': completedTopicKeys.toList(),
+        'quizScore': quizScore,
+        'quizEarnedPoints': quizEarnedPoints,
+        'quizTotalPoints': quizTotalPoints,
+        'quizLevel': quizLevel,
+        'quizCompletedAt': quizCompletedAt?.toIso8601String(),
+        'isActive': isActive,
+      };
+
+  factory EnrolledCourse.fromJson(Map<String, dynamic> json) {
+    return EnrolledCourse(
+      id: (json['id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      languageName: (json['languageName'] as String?) ?? '',
+      category: (json['category'] as String?) ?? 'General',
+      description: (json['description'] as String?) ?? '',
+      difficulty: (json['difficulty'] as String?) ?? 'Beginner to Advanced',
+      totalEstimatedHours: (json['totalEstimatedHours'] as num?)?.toInt() ?? 72,
+      enrolledAt: DateTime.tryParse(json['enrolledAt']?.toString() ?? '') ??
+          DateTime.now(),
+      phases: ((json['phases'] as List?) ?? const [])
+          .map((p) => RoadmapPhase.fromJson(Map<String, dynamic>.from(p as Map)))
+          .toList(),
+      completedPhaseIndices:
+          ((json['completedPhaseIndices'] as List?) ?? const [])
+              .map((e) => (e as num).toInt())
+              .toSet(),
+      completedTopicKeys: ((json['completedTopicKeys'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toSet(),
+      quizScore: (json['quizScore'] as num?)?.toInt(),
+      quizEarnedPoints: (json['quizEarnedPoints'] as num?)?.toInt(),
+      quizTotalPoints: (json['quizTotalPoints'] as num?)?.toInt(),
+      quizLevel: json['quizLevel'] as String?,
+      quizCompletedAt:
+          DateTime.tryParse(json['quizCompletedAt']?.toString() ?? ''),
+      isActive: json['isActive'] == true,
     );
   }
 }

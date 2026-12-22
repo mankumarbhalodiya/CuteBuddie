@@ -535,7 +535,7 @@ async function findOrCreateSocialUser({ provider, providerId, email, username, a
            email = COALESCE(NULLIF(?, ''), email),
            auth_provider = ?,
            provider_id = COALESCE(provider_id, ?),
-           avatar_url = COALESCE(NULLIF(?, ''), avatar_url)
+           avatar_url = COALESCE(NULLIF(avatar_url, ''), NULLIF(?, ''))
        WHERE id = ?`,
       [username, cleanEmail, provider, providerId, avatarUrl, rows[0].id]
     );
@@ -1744,7 +1744,7 @@ function sendAppRedirect(res, targetUrl) {
       const practiceDate = toIsoDateOnly(url.searchParams.get('date')) || toIsoDateOnly(new Date());
 
       const [roadmaps] = await pool.query(
-        `SELECT r.id AS roadmap_id, r.skill_id, r.title, r.level, r.progress_percentage,
+        `SELECT r.id AS roadmap_id, r.skill_id, r.title, r.level, r.progress AS progress_percentage,
                 s.skill_name, s.category
          FROM roadmaps r
          LEFT JOIN skills s ON s.id = r.skill_id
