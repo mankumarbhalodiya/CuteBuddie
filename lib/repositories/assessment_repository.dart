@@ -195,14 +195,19 @@ class AssessmentRepository {
     List<Question> base20;
     if (_hasWholeWord(lowerTitle, ['python'])) {
       base20 = _pythonQuestions;
-    } else if (_hasWholeWord(lowerTitle, ['flutter', 'dart', 'mobile'])) {
+    } else if (_hasWholeWord(lowerTitle, ['flutter', 'dart'])) {
       base20 = _flutterQuestions;
     } else if (_hasWholeWord(lowerTitle, ['java']) &&
         !_hasWholeWord(lowerTitle, ['javascript'])) {
       base20 = _javaQuestions;
-    } else if (_hasWholeWord(lowerTitle, ['ui', 'ux', 'design', 'designer'])) {
+    } else if (lowerTitle.contains('ui/ux') ||
+        _hasWholeWord(lowerTitle, ['ui', 'ux'])) {
       base20 = _uiUxQuestions;
-    } else if (_hasWholeWord(lowerTitle, ['data', 'ai', 'machine', 'analytics', 'scientist'])) {
+    } else if (lowerTitle.contains('data science') ||
+        lowerTitle.contains('data scientist') ||
+        lowerTitle.contains('machine learning') ||
+        lowerTitle.contains('data analytics') ||
+        _hasWholeWord(lowerTitle, ['ai'])) {
       base20 = _dataScienceQuestions;
     } else {
       return _generateCuratedQuestions(skillTitle, skillCategory, easyCount: 15, mediumCount: 12, hardCount: 8);
