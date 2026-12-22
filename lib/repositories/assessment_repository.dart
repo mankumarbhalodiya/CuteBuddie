@@ -93,6 +93,36 @@ class AssessmentRepository {
         earnedPoints: 0,
         percentage: 0,
       );
+      Map<String, dynamic>? details;
+      final rawDetails = row['details_json'];
+      if (rawDetails is String && rawDetails.isNotEmpty) {
+        try {
+          details = Map<String, dynamic>.from(jsonDecode(rawDetails) as Map);
+        } catch (_) {}
+      } else if (rawDetails is Map) {
+        details = Map<String, dynamic>.from(rawDetails);
+      }
+
+      if (details != null) {
+        try {
+          _history.add(
+            AssessmentResult.fromMap({
+              ...details,
+              'id': 'remote_${row['id'] ?? completedAt.millisecondsSinceEpoch}',
+              'skillTitle': title,
+              'skillCategory': (row['category'] as String?) ?? (details['skillCategory'] as String?) ?? 'General',
+              'completedAt': completedAt.toIso8601String(),
+              'totalPoints': total,
+              'earnedPoints': earned,
+              'percentage': pct,
+              'level': level.name,
+            }),
+          );
+          added = true;
+          continue;
+        } catch (_) {}
+      }
+
       _history.add(
         AssessmentResult(
           id: 'remote_${row['id'] ?? completedAt.millisecondsSinceEpoch}',
@@ -143,10 +173,7 @@ class AssessmentRepository {
 
   void removeResultsForSkill(String skillTitle) {
     final clean = skillTitle.toLowerCase().trim();
-    _history.removeWhere((res) =>
-        res.skillTitle.toLowerCase().trim() == clean ||
-        res.skillTitle.toLowerCase().contains(clean) ||
-        clean.contains(res.skillTitle.toLowerCase()));
+    _history.removeWhere((res) => res.skillTitle.toLowerCase().trim() == clean);
     historyNotifier.value = List.from(_history);
     _persistLocal();
   }

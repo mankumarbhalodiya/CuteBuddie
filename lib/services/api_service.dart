@@ -28,12 +28,28 @@ class ApiService {
   String? _authToken;
   String? get authToken => _authToken;
 
+  VoidCallback? onSessionExpired;
+  bool _handlingSessionExpiry = false;
+
   void setCurrentUserId(int userId) {
     _currentUserId = userId;
   }
 
   void setAuthToken(String? token) {
     _authToken = token;
+    if (token != null && token.isNotEmpty) {
+      _handlingSessionExpiry = false;
+    }
+  }
+
+  void _checkAuthStatus(http.Response response) {
+    if (response.statusCode == 401 &&
+        _authToken != null &&
+        _authToken!.isNotEmpty &&
+        !_handlingSessionExpiry) {
+      _handlingSessionExpiry = true;
+      onSessionExpired?.call();
+    }
   }
 
   void setBaseUrl(String url) {
@@ -222,6 +238,7 @@ class ApiService {
           .get(Uri.parse('$_baseUrl/profile/$uid'), headers: _headers)
           .timeout(_requestTimeout);
 
+      _checkAuthStatus(response);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         return UserProfile.fromMap(data);
@@ -317,6 +334,7 @@ class ApiService {
           .get(Uri.parse('$_baseUrl/roadmaps/$uid'), headers: _headers)
           .timeout(_requestTimeout);
 
+      _checkAuthStatus(response);
       if (response.statusCode == 200) {
         final list = jsonDecode(response.body) as List;
         return list.map((item) => item as Map<String, dynamic>).toList();
@@ -499,6 +517,7 @@ class ApiService {
     required int totalPoints,
     required String level,
     List<Map<String, dynamic>>? topicBreakdown,
+    Map<String, dynamic>? details,
     int? userId,
   }) async {
     try {
@@ -516,13 +535,35 @@ class ApiService {
               'totalPoints': totalPoints,
               'level': level,
               'topicBreakdown': topicBreakdown ?? [],
+              'details': ?details,
             }),
           )
           .timeout(_requestTimeout);
 
+      _checkAuthStatus(response);
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
       debugPrint('[ApiService] saveAssessmentResult failed: $e');
+      return false;
+    }
+  }
+
+  Future<bool> clearAssessmentResults({String? title, int? userId}) async {
+    try {
+      final response = await _client
+          .delete(
+            Uri.parse('$_baseUrl/assessment-results'),
+            headers: _headers,
+            body: jsonEncode({
+              'userId': userId ?? _currentUserId,
+              if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+            }),
+          )
+          .timeout(_requestTimeout);
+      _checkAuthStatus(response);
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] clearAssessmentResults failed: $e');
       return false;
     }
   }

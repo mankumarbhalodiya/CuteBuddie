@@ -77,6 +77,11 @@ async function ensureUsersTokenVersionColumn() {
   if (!skillNames.has('created_by_user_id')) {
     await pool.query('ALTER TABLE skills ADD COLUMN created_by_user_id INT NULL');
   }
+  const [arCols] = await pool.query('SHOW COLUMNS FROM assessment_results');
+  const arNames = new Set(arCols.map((c) => c.Field));
+  if (!arNames.has('details_json')) {
+    await pool.query('ALTER TABLE assessment_results ADD COLUMN details_json TEXT NULL');
+  }
 }
 
 const _rateBuckets = new Map();
@@ -421,14 +426,26 @@ function sendHtml(res, status, html) {
   return res.end(html);
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderResetPage({ title, heading, message, token = '', isSuccess = false, showForm = false }) {
   const safeToken = token.replace(/[^a-f0-9]/gi, '');
+  const safeTitle = escapeHtml(title);
+  const safeHeading = escapeHtml(heading);
+  const safeMessage = escapeHtml(message);
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
+  <title>${safeTitle}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f5f7f2; color: #1b2e1b; margin: 0; padding: 24px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
     .card { background: #ffffff; border-radius: 20px; padding: 28px 24px; max-width: 400px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
@@ -447,8 +464,8 @@ function renderResetPage({ title, heading, message, token = '', isSuccess = fals
 <body>
   <div class="card">
     <div class="badge">CuteBuddie</div>
-    <h1>${heading}</h1>
-    <p>${message}</p>
+    <h1>${safeHeading}</h1>
+    <p>${safeMessage}</p>
     ${
       showForm
         ? `<form id="resetForm">
@@ -799,8 +816,8 @@ const server = http.createServer(async (req, res) => {
       if (!isValidEmail(email)) {
         return sendJson(res, 400, { error: 'Please provide a valid email address.' });
       }
-      if (!password || String(password).length < 8) {
-        return sendJson(res, 400, { error: 'Password must be at least 8 characters.' });
+      if (!password || String(password).trim().length === 0 || String(password).length < 8) {
+        return sendJson(res, 400, { error: 'Password must be at least 8 non-space characters.' });
       }
       const cleanName = String(username).trim();
       const cleanEmail = String(email).trim().toLowerCase();
@@ -1073,17 +1090,10 @@ function sendAppRedirect(res, targetUrl) {
       const rawToken = crypto.randomBytes(32).toString('hex');
       const tokenHash = sha256Hex(rawToken);
 
-      await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [
-        user.id,
-      ]);
-      await pool.query(
-        'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
-        [user.id, tokenHash]
-      );
-
       const proto = (req.headers['x-forwarded-proto'] || 'https').toString().split(',')[0].trim();
       const resetUrl = `${proto}://${req.headers.host}/reset-password?token=${rawToken}`;
 
+      // Send email first so a failed send does not cancel an existing valid reset link
       try {
         await sendPasswordResetEmail({
           to: user.email,
@@ -1092,7 +1102,18 @@ function sendAppRedirect(res, targetUrl) {
         });
       } catch (mailErr) {
         console.warn('[ForgotPassword] Mail delivery failed:', mailErr.message);
+        return sendJson(res, 503, {
+          error: 'Could not send reset email right now. Please try again later.',
+        });
       }
+
+      await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [
+        user.id,
+      ]);
+      await pool.query(
+        'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
+        [user.id, tokenHash]
+      );
 
       return sendJson(res, 200, {
         success: true,
@@ -1154,9 +1175,9 @@ function sendAppRedirect(res, targetUrl) {
     // 3g. POST /api/reset-password (Applies new password if token is valid & < 15 minutes old)
     if (req.method === 'POST' && pathname === '/api/reset-password') {
       const { token, newPassword } = await readBody(req);
-      if (!token || !newPassword || String(newPassword).length < 8) {
+      if (!token || !newPassword || String(newPassword).trim().length === 0 || String(newPassword).length < 8) {
         return sendJson(res, 400, {
-          error: 'Valid token and a new password (at least 8 characters) are required',
+          error: 'Valid token and a new password (at least 8 non-space characters) are required',
         });
       }
 
@@ -1194,9 +1215,9 @@ function sendAppRedirect(res, targetUrl) {
       const uid = parseInt(userId, 10);
       if (!(await requireAuth(req, res, uid))) return;
 
-      if (!currentPassword || !newPassword || String(newPassword).length < 8) {
+      if (!currentPassword || !newPassword || String(newPassword).trim().length === 0 || String(newPassword).length < 8) {
         return sendJson(res, 400, {
-          error: 'Current password and a new password (at least 8 characters) are required.',
+          error: 'Current password and a new password (at least 8 non-space characters) are required.',
         });
       }
 
@@ -1472,25 +1493,55 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/user-skills') {
       const { userId = 1, skillIds, skillNames } = await readBody(req);
       if (!(await requireAuth(req, res, userId))) return;
-      await pool.query('DELETE FROM user_skills WHERE user_id = ?', [userId]);
 
+      if (!Array.isArray(skillIds) && !Array.isArray(skillNames)) {
+        return sendJson(res, 400, { error: 'skillIds or skillNames array is required' });
+      }
+
+      const resolvedIds = [];
       if (Array.isArray(skillIds)) {
-        for (const sid of skillIds) {
-          await pool.query('INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)', [
+        const cleanIds = skillIds.map((id) => Number(id));
+        if (cleanIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+          return sendJson(res, 400, { error: 'All skillIds must be positive integers' });
+        }
+        if (cleanIds.length > 0) {
+          const [found] = await pool.query(
+            'SELECT id FROM skills WHERE id IN (?)',
+            [cleanIds]
+          );
+          const foundSet = new Set(found.map((r) => Number(r.id)));
+          if (cleanIds.some((id) => !foundSet.has(id))) {
+            return sendJson(res, 400, { error: 'One or more skillIds do not exist' });
+          }
+          resolvedIds.push(...cleanIds);
+        }
+      } else {
+        for (const name of skillNames) {
+          const trimmed = String(name || '').trim();
+          if (!trimmed) {
+            return sendJson(res, 400, { error: 'Skill names cannot be empty' });
+          }
+          const sid = await resolveSkillId(null, trimmed, 'General', userId);
+          if (sid) resolvedIds.push(sid);
+        }
+      }
+
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query('DELETE FROM user_skills WHERE user_id = ?', [userId]);
+        for (const sid of resolvedIds) {
+          await conn.query('INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)', [
             userId,
             sid,
           ]);
         }
-      } else if (Array.isArray(skillNames)) {
-        for (const name of skillNames) {
-          const sid = await resolveSkillId(null, name);
-          if (sid) {
-            await pool.query('INSERT IGNORE INTO user_skills (user_id, skill_id) VALUES (?, ?)', [
-              userId,
-              sid,
-            ]);
-          }
-        }
+        await conn.commit();
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      } finally {
+        conn.release();
       }
 
       return sendJson(res, 200, { success: true });
@@ -1649,46 +1700,76 @@ function sendAppRedirect(res, targetUrl) {
       const body = await readBody(req);
       const userId = body.userId || 1;
       if (!(await requireAuth(req, res, userId))) return;
-      const title = body.title;
+      const title = String(body.title || '').trim();
       const level = body.level || 'Beginner';
       const isActive = Boolean(body.isActive);
-      const skillId = await resolveSkillId(body.skillId, body.skillName || title, body.category, userId);
+      const stages = Array.isArray(body.stages) ? body.stages : [];
+      for (const st of stages) {
+        if (!st || typeof st !== 'object' || !String(st.title || '').trim()) {
+          return sendJson(res, 400, { error: 'Each roadmap stage must have a non-empty title' });
+        }
+      }
 
+      const skillId = await resolveSkillId(body.skillId, body.skillName || title, body.category, userId);
       if (!skillId || !title) {
         return sendJson(res, 400, { error: 'skillId (or skillName) and title are required' });
       }
 
-      if (isActive) {
-        await pool.query('UPDATE roadmaps SET is_active = FALSE WHERE user_id = ?', [userId]);
-      }
-
-      const [existing] = await pool.query(
-        'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?) LIMIT 1',
-        [userId, title]
-      );
-
+      const conn = await pool.getConnection();
       let roadmapId;
-      if (existing.length > 0) {
-        roadmapId = existing[0].id;
-        await pool.query(
-          'UPDATE roadmaps SET level = ?, is_active = ? WHERE id = ?',
-          [level, isActive, roadmapId]
-        );
-      } else {
-        const [ins] = await pool.query(
-          'INSERT INTO roadmaps (user_id, skill_id, title, level, progress, is_active) VALUES (?, ?, ?, ?, 0, ?)',
-          [userId, skillId, title, level, isActive]
-        );
-        roadmapId = ins.insertId;
-
-        const stages = Array.isArray(body.stages) ? body.stages : [];
-        for (let i = 0; i < stages.length; i++) {
-          const st = stages[i];
-          await pool.query(
-            'INSERT INTO roadmap_stages (roadmap_id, title, description, stage_order, status) VALUES (?, ?, ?, ?, ?)',
-            [roadmapId, st.title, st.description || '', i + 1, st.status || (i === 0 ? 'In Progress' : 'Not Started')]
-          );
+      try {
+        await conn.beginTransaction();
+        if (isActive) {
+          await conn.query('UPDATE roadmaps SET is_active = FALSE WHERE user_id = ?', [userId]);
         }
+
+        const [existing] = await conn.query(
+          'SELECT id FROM roadmaps WHERE user_id = ? AND LOWER(title) = LOWER(?) LIMIT 1',
+          [userId, title]
+        );
+
+        if (existing.length > 0) {
+          roadmapId = existing[0].id;
+          await conn.query(
+            'UPDATE roadmaps SET level = ?, is_active = ? WHERE id = ?',
+            [level, isActive, roadmapId]
+          );
+          if (stages.length > 0) {
+            const [curStages] = await conn.query(
+              'SELECT COUNT(*) AS cnt FROM roadmap_stages WHERE roadmap_id = ?',
+              [roadmapId]
+            );
+            if (Number(curStages[0].cnt || 0) === 0) {
+              for (let i = 0; i < stages.length; i++) {
+                const st = stages[i];
+                await conn.query(
+                  'INSERT INTO roadmap_stages (roadmap_id, title, description, stage_order, status) VALUES (?, ?, ?, ?, ?)',
+                  [roadmapId, String(st.title).trim(), st.description || '', i + 1, st.status || (i === 0 ? 'In Progress' : 'Not Started')]
+                );
+              }
+            }
+          }
+        } else {
+          const [ins] = await conn.query(
+            'INSERT INTO roadmaps (user_id, skill_id, title, level, progress, is_active) VALUES (?, ?, ?, ?, 0, ?)',
+            [userId, skillId, title, level, isActive]
+          );
+          roadmapId = ins.insertId;
+
+          for (let i = 0; i < stages.length; i++) {
+            const st = stages[i];
+            await conn.query(
+              'INSERT INTO roadmap_stages (roadmap_id, title, description, stage_order, status) VALUES (?, ?, ?, ?, ?)',
+              [roadmapId, String(st.title).trim(), st.description || '', i + 1, st.status || (i === 0 ? 'In Progress' : 'Not Started')]
+            );
+          }
+        }
+        await conn.commit();
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      } finally {
+        conn.release();
       }
 
       return sendJson(res, 200, { success: true, roadmapId });
@@ -1727,6 +1808,9 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/roadmaps/stage-progress') {
       const { userId = 1, title, roadmapId, completedPhaseIndices = [] } = await readBody(req);
       if (!(await requireAuth(req, res, userId))) return;
+      if (!Array.isArray(completedPhaseIndices)) {
+        return sendJson(res, 400, { error: 'completedPhaseIndices must be an array' });
+      }
       let targetId = null;
       if (roadmapId) {
         const [owned] = await pool.query(
@@ -1858,10 +1942,15 @@ function sendAppRedirect(res, targetUrl) {
         level = percentage >= 80 ? 'Advanced' : percentage >= 50 ? 'Intermediate' : 'Beginner';
       }
 
+      const detailsJson =
+        body.details && typeof body.details === 'object'
+          ? JSON.stringify(body.details).slice(0, 65000)
+          : null;
+
       const [ins] = await pool.query(
-        `INSERT INTO assessment_results (user_id, skill_id, score, total_score, percentage, level)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [userId, skillId, score, totalScore, percentage, level]
+        `INSERT INTO assessment_results (user_id, skill_id, score, total_score, percentage, level, details_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [userId, skillId, score, totalScore, percentage, level, detailsJson]
       );
 
       return sendJson(res, 201, {
@@ -1889,12 +1978,52 @@ function sendAppRedirect(res, targetUrl) {
       return sendJson(res, 200, rows);
     }
 
+    // 16b. DELETE /api/assessment-results (clears all or skill-specific assessment results & reports)
+    if (req.method === 'DELETE' && pathname === '/api/assessment-results') {
+      const body = await readBody(req).catch(() => ({}));
+      const userId = parseInt(body.userId || url.searchParams.get('userId') || '1', 10);
+      if (!(await requireAuth(req, res, userId))) return;
+      const title = String(body.title || url.searchParams.get('title') || '').trim();
+      if (title) {
+        const [skills] = await pool.query(
+          'SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?)',
+          [title]
+        );
+        for (const sk of skills) {
+          await pool.query(
+            'DELETE FROM assessment_results WHERE user_id = ? AND skill_id = ?',
+            [userId, sk.id]
+          );
+        }
+        try {
+          await pool.query(
+            'DELETE FROM quiz_reports WHERE user_id = ? AND LOWER(subject_name) = LOWER(?)',
+            [userId, title]
+          );
+        } catch (err) {
+          if (!err || err.code !== 'ER_NO_SUCH_TABLE') throw err;
+        }
+      } else {
+        await pool.query('DELETE FROM assessment_results WHERE user_id = ?', [userId]);
+        try {
+          await pool.query('DELETE FROM quiz_reports WHERE user_id = ?', [userId]);
+        } catch (err) {
+          if (!err || err.code !== 'ER_NO_SUCH_TABLE') throw err;
+        }
+      }
+      return sendJson(res, 200, { success: true });
+    }
+
     // 17. POST /api/progress
     if (req.method === 'POST' && pathname === '/api/progress') {
       const { userId = 1, lessonId, completed = false, progressPercentage = 0, lastPosition = 0 } =
         await readBody(req);
       if (!(await requireAuth(req, res, userId))) return;
       if (!lessonId) return sendJson(res, 400, { error: 'lessonId is required' });
+      const [lessonRows] = await pool.query('SELECT id FROM lessons WHERE id = ? LIMIT 1', [lessonId]);
+      if (lessonRows.length === 0) {
+        return sendJson(res, 404, { error: 'Lesson not found' });
+      }
 
       await pool.query(
         `INSERT INTO learning_progress (user_id, lesson_id, completed, progress_percentage, last_position)
@@ -2132,31 +2261,40 @@ function sendAppRedirect(res, targetUrl) {
         return sendJson(res, 400, { error: 'submittedAnswer is required' });
       }
 
-      const resolvedSkillId = await resolveSkillId(subjectId, subjectName);
+      if (subjectId !== null) {
+        const [skCheck] = await pool.query('SELECT id FROM skills WHERE id = ? LIMIT 1', [subjectId]);
+        if (skCheck.length === 0) {
+          return sendJson(res, 400, { error: 'Subject does not exist' });
+        }
+      }
+      const resolvedSkillId = await resolveSkillId(subjectId, subjectName, 'General', userId);
       if (!resolvedSkillId) {
         return sendJson(res, 400, { error: 'Valid subjectId or subjectName is required' });
       }
 
       let isCorrect = Boolean(body.isCorrect);
-      if (questionId > 0) {
-        const [qRows] = await pool.query(
-          'SELECT correct_answer, option_a, option_b, option_c, option_d FROM assessments WHERE id = ? LIMIT 1',
-          [questionId]
-        );
-        if (qRows.length > 0) {
-          const letter = String(qRows[0].correct_answer || 'A').toUpperCase();
-          const idxMap = { A: '0', B: '1', C: '2', D: '3' };
-          const textMap = {
-            A: qRows[0].option_a,
-            B: qRows[0].option_b,
-            C: qRows[0].option_c,
-            D: qRows[0].option_d,
-          };
-          isCorrect =
-            submittedAnswer.toUpperCase() === letter ||
-            submittedAnswer === idxMap[letter] ||
-            submittedAnswer === String(textMap[letter] || '').trim();
+      const [qRows] = await pool.query(
+        'SELECT skill_id, correct_answer, option_a, option_b, option_c, option_d FROM assessments WHERE id = ? LIMIT 1',
+        [questionId]
+      );
+      if (qRows.length > 0) {
+        if (Number(qRows[0].skill_id) !== Number(resolvedSkillId)) {
+          return sendJson(res, 400, { error: 'Question does not belong to this subject' });
         }
+        const letter = String(qRows[0].correct_answer || 'A').toUpperCase();
+        const idxMap = { A: '0', B: '1', C: '2', D: '3' };
+        const textMap = {
+          A: qRows[0].option_a,
+          B: qRows[0].option_b,
+          C: qRows[0].option_c,
+          D: qRows[0].option_d,
+        };
+        isCorrect =
+          submittedAnswer.toUpperCase() === letter ||
+          submittedAnswer === idxMap[letter] ||
+          submittedAnswer === String(textMap[letter] || '').trim();
+      } else if (questionId < 100000) {
+        return sendJson(res, 400, { error: 'Question not found' });
       }
 
       const conn = await pool.getConnection();

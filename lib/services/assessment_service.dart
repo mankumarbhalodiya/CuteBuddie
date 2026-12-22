@@ -106,7 +106,7 @@ class AssessmentService {
       level: result.level.displayName,
     );
 
-    // Persist assessment result to MySQL backend
+    // Persist assessment result to MySQL backend (including difficulty & topic breakdown)
     ApiService.instance.saveAssessmentResult(
       assessmentId: assessmentId,
       title: skillTitle,
@@ -116,13 +116,17 @@ class AssessmentService {
       totalPoints: result.totalPoints,
       level: result.level.displayName,
       topicBreakdown: result.topicPerformances.map((t) => t.toMap()).toList(),
+      details: result.toMap(),
     );
 
     return result;
   }
 
-  void clearHistory() {
+  void clearHistory({bool syncRemote = true}) {
     _repository.clearHistory();
+    if (syncRemote) {
+      ApiService.instance.clearAssessmentResults();
+    }
   }
 
   void resetInMemory() {

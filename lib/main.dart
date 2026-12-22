@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'repositories/assessment_repository.dart';
+import 'screens/auth/login_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/api_service.dart';
 import 'services/course_tracking_service.dart';
 import 'services/daily_practice_service.dart';
 import 'services/local_session_service.dart';
@@ -46,15 +48,32 @@ class CutebuddieApp extends StatefulWidget {
 }
 
 class _CutebuddieAppState extends State<CutebuddieApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.init();
+    ApiService.instance.onSessionExpired = () {
+      SettingsService.instance.deleteLocalAccountData();
+      _navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+      NotificationService.instance.scaffoldMessengerKey.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text('Session expired. Please sign in again.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    };
   }
 
   @override
   void dispose() {
+    ApiService.instance.onSessionExpired = null;
     NotificationService.instance.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -74,6 +93,7 @@ class _CutebuddieAppState extends State<CutebuddieApp> with WidgetsBindingObserv
       builder: (context, themeMode, _) {
         return MaterialApp(
           title: 'CuteBuddie',
+          navigatorKey: _navigatorKey,
           scaffoldMessengerKey: NotificationService.instance.scaffoldMessengerKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,

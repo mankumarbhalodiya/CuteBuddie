@@ -112,12 +112,16 @@ class SettingsScreen extends StatelessWidget {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await SettingsService.instance.clearTemporaryCache();
+              final ok = await SettingsService.instance.clearTemporaryCache();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All data cleared successfully'),
-                  backgroundColor: AppTheme.matchaBrew,
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? 'All data cleared successfully'
+                        : 'Cleared locally — server clear failed (check connection)',
+                  ),
+                  backgroundColor: ok ? AppTheme.matchaBrew : Colors.orange,
                   behavior: SnackBarBehavior.floating,
                 ),
               );

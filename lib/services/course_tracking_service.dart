@@ -19,9 +19,15 @@ class CourseTrackingService {
   static final CourseTrackingService instance = CourseTrackingService._internal();
   static const String _prefsKeyPrefix = 'enrolled_courses_v1_';
   static const String _pendingKeyPrefix = 'enrolled_courses_pending_v1_';
+  static const String _pendingDeletePrefix = 'enrolled_courses_deletes_v1_';
+  static const String _pendingProgressPrefix = 'enrolled_courses_progress_v1_';
+  static const String _pendingResetPrefix = 'enrolled_courses_resets_v1_';
 
   final List<EnrolledCourse> _enrolledCourses = [];
   final Set<String> _pendingUploadKeys = {};
+  final Set<String> _pendingDeleteTitles = {};
+  final Set<String> _pendingProgressKeys = {};
+  final Set<String> _pendingResetKeys = {};
   final ValueNotifier<List<EnrolledCourse>> enrolledCoursesNotifier =
       ValueNotifier<List<EnrolledCourse>>([]);
   final ValueNotifier<bool> isSyncingNotifier = ValueNotifier<bool>(false);
@@ -29,6 +35,9 @@ class CourseTrackingService {
 
   String _storageKey(int userId) => '$_prefsKeyPrefix$userId';
   String _pendingKey(int userId) => '$_pendingKeyPrefix$userId';
+  String _pendingDeleteKey(int userId) => '$_pendingDeletePrefix$userId';
+  String _pendingProgressKey(int userId) => '$_pendingProgressPrefix$userId';
+  String _pendingResetKey(int userId) => '$_pendingResetPrefix$userId';
 
   Future<void> initFromLocal([int? userId]) async {
     final uid = userId ?? ApiService.instance.currentUserId;
@@ -41,6 +50,15 @@ class CourseTrackingService {
       _pendingUploadKeys
         ..clear()
         ..addAll(pending);
+      _pendingDeleteTitles
+        ..clear()
+        ..addAll(prefs.getStringList(_pendingDeleteKey(uid)) ?? const []);
+      _pendingProgressKeys
+        ..clear()
+        ..addAll(prefs.getStringList(_pendingProgressKey(uid)) ?? const []);
+      _pendingResetKeys
+        ..clear()
+        ..addAll(prefs.getStringList(_pendingResetKey(uid)) ?? const []);
 
       _enrolledCourses.clear();
       if (raw != null && raw.isNotEmpty) {
@@ -73,6 +91,9 @@ class CourseTrackingService {
       final encoded = jsonEncode(_enrolledCourses.map((c) => c.toJson()).toList());
       await prefs.setString(_storageKey(uid), encoded);
       await prefs.setStringList(_pendingKey(uid), _pendingUploadKeys.toList());
+      await prefs.setStringList(_pendingDeleteKey(uid), _pendingDeleteTitles.toList());
+      await prefs.setStringList(_pendingProgressKey(uid), _pendingProgressKeys.toList());
+      await prefs.setStringList(_pendingResetKey(uid), _pendingResetKeys.toList());
     } catch (e) {
       debugPrint('[CourseTrackingService] persistLocal skipped: $e');
     }
@@ -250,16 +271,29 @@ class CourseTrackingService {
     }
 
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+    final uid = ApiService.instance.currentUserId;
     for (final c in removed) {
-      _pendingUploadKeys.remove(c.title.toLowerCase().trim());
+      final k = c.title.toLowerCase().trim();
+      _pendingUploadKeys.remove(k);
+      _pendingProgressKeys.remove(k);
+      _pendingResetKeys.remove(k);
+      _pendingDeleteTitles.add(c.title);
     }
-    _persistLocal();
+    _persistLocal(uid);
 
     for (final course in removed) {
-      ApiService.instance.unenrollCourse(
-        courseId: course.id,
-        title: course.title,
-      );
+      ApiService.instance
+          .unenrollCourse(
+            courseId: course.id,
+            title: course.title,
+            userId: uid,
+          )
+          .then((ok) {
+        if (ok) {
+          _pendingDeleteTitles.remove(course.title);
+          _persistLocal(uid);
+        }
+      });
     }
   }
 
@@ -283,12 +317,23 @@ class CourseTrackingService {
       completedPhaseIndices: updatedCompleted,
     );
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
-    _persistLocal();
-    ApiService.instance.updateMilestoneProgress(
-      courseId: _enrolledCourses[index].id,
-      title: _enrolledCourses[index].title,
-      completedPhaseIndices: updatedCompleted.toList(),
-    );
+    final uid = ApiService.instance.currentUserId;
+    final pKey = _enrolledCourses[index].title.toLowerCase().trim();
+    _pendingProgressKeys.add(pKey);
+    _persistLocal(uid);
+    ApiService.instance
+        .updateMilestoneProgress(
+          courseId: _enrolledCourses[index].id,
+          title: _enrolledCourses[index].title,
+          completedPhaseIndices: updatedCompleted.toList(),
+          userId: uid,
+        )
+        .then((ok) {
+      if (ok) {
+        _pendingProgressKeys.remove(pKey);
+        _persistLocal(uid);
+      }
+    });
     SettingsService.instance.recalculateLearningLevel();
     if (updatedCompleted.contains(phaseIndex)) {
       NotificationService.instance.notify(
@@ -353,12 +398,23 @@ class CourseTrackingService {
       completedTopicKeys: updatedTopics,
     );
     enrolledCoursesNotifier.value = List.from(_enrolledCourses);
-    _persistLocal();
-    ApiService.instance.updateMilestoneProgress(
-      courseId: _enrolledCourses[index].id,
-      title: _enrolledCourses[index].title,
-      completedPhaseIndices: updatedPhases.toList(),
-    );
+    final uid = ApiService.instance.currentUserId;
+    final pKey = _enrolledCourses[index].title.toLowerCase().trim();
+    _pendingProgressKeys.add(pKey);
+    _persistLocal(uid);
+    ApiService.instance
+        .updateMilestoneProgress(
+          courseId: _enrolledCourses[index].id,
+          title: _enrolledCourses[index].title,
+          completedPhaseIndices: updatedPhases.toList(),
+          userId: uid,
+        )
+        .then((ok) {
+      if (ok) {
+        _pendingProgressKeys.remove(pKey);
+        _persistLocal(uid);
+      }
+    });
     SettingsService.instance.recalculateLearningLevel();
     if (allDone) {
       NotificationService.instance.notify(
@@ -458,6 +514,64 @@ class CourseTrackingService {
       await initFromLocal(uid);
       await AssessmentRepository.instance.syncFromBackend(uid);
 
+      // Flush pending deletes first so removed courses don't come back
+      if (_pendingDeleteTitles.isNotEmpty) {
+        for (final title in List<String>.from(_pendingDeleteTitles)) {
+          final ok = await ApiService.instance.unenrollCourse(
+            courseId: title,
+            title: title,
+            userId: uid,
+          );
+          if (ok) _pendingDeleteTitles.remove(title);
+        }
+        await _persistLocal(uid);
+      }
+
+      // Flush pending course resets
+      if (_pendingResetKeys.isNotEmpty) {
+        for (final rKey in List<String>.from(_pendingResetKeys)) {
+          final course = _enrolledCourses.cast<EnrolledCourse?>().firstWhere(
+                (c) => c?.title.toLowerCase().trim() == rKey,
+                orElse: () => null,
+              );
+          final targetTitle = course?.title ?? rKey;
+          final ok1 = await ApiService.instance.updateMilestoneProgress(
+            courseId: course?.id ?? targetTitle,
+            title: targetTitle,
+            completedPhaseIndices: const [],
+            userId: uid,
+          );
+          final ok2 = await ApiService.instance.clearAssessmentResults(
+            title: targetTitle,
+            userId: uid,
+          );
+          if (ok1 && ok2) _pendingResetKeys.remove(rKey);
+        }
+        await _persistLocal(uid);
+      }
+
+      // Flush pending phase/topic progress updates made offline
+      if (_pendingProgressKeys.isNotEmpty) {
+        for (final pKey in List<String>.from(_pendingProgressKeys)) {
+          final course = _enrolledCourses.cast<EnrolledCourse?>().firstWhere(
+                (c) => c?.title.toLowerCase().trim() == pKey,
+                orElse: () => null,
+              );
+          if (course != null) {
+            final ok = await ApiService.instance.updateMilestoneProgress(
+              courseId: course.id,
+              title: course.title,
+              completedPhaseIndices: course.completedPhaseIndices.toList(),
+              userId: uid,
+            );
+            if (ok) _pendingProgressKeys.remove(pKey);
+          } else {
+            _pendingProgressKeys.remove(pKey);
+          }
+        }
+        await _persistLocal(uid);
+      }
+
       // Retry any courses that were enrolled locally while offline or during cold start
       if (_pendingUploadKeys.isNotEmpty) {
         final pendingCourses = _enrolledCourses
@@ -525,6 +639,9 @@ class CourseTrackingService {
           continue;
         }
         final dedupKey = (title.isNotEmpty ? title : langName).toLowerCase().trim();
+        if (_pendingDeleteTitles.any((d) => d.toLowerCase().trim() == dedupKey)) {
+          continue;
+        }
         if (seenTitles.contains(dedupKey)) {
           continue;
         }
@@ -533,10 +650,9 @@ class CourseTrackingService {
         final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
         final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();
         final existingLocal = localByKey[dedupKey];
-        final mergedPhases = {
-          ...completedSet,
-          if (existingLocal != null) ...existingLocal.completedPhaseIndices,
-        };
+        final mergedPhases = _pendingProgressKeys.contains(dedupKey) && existingLocal != null
+            ? existingLocal.completedPhaseIndices
+            : completedSet;
         final remoteQuiz = AssessmentRepository.instance.getLatestResultForSkill(
               title.isNotEmpty ? title : langName,
             ) ??
@@ -652,14 +768,37 @@ class CourseTrackingService {
       (c) => c.title.toLowerCase() == skillTitle.toLowerCase() ||
              c.languageName.toLowerCase() == skillTitle.toLowerCase(),
     );
+    final uid = ApiService.instance.currentUserId;
     if (index != -1) {
       final current = _enrolledCourses[index];
+      final rKey = current.title.toLowerCase().trim();
       _enrolledCourses[index] = current.copyWith(
         completedPhaseIndices: {},
+        completedTopicKeys: {},
         clearQuiz: true,
       );
       enrolledCoursesNotifier.value = List.from(_enrolledCourses);
-      _persistLocal();
+      _pendingProgressKeys.remove(rKey);
+      _pendingResetKeys.add(rKey);
+      _persistLocal(uid);
+
+      Future.wait([
+        ApiService.instance.updateMilestoneProgress(
+          courseId: current.id,
+          title: current.title,
+          completedPhaseIndices: const [],
+          userId: uid,
+        ),
+        ApiService.instance.clearAssessmentResults(
+          title: current.title,
+          userId: uid,
+        ),
+      ]).then((results) {
+        if (results.every((r) => r)) {
+          _pendingResetKeys.remove(rKey);
+          _persistLocal(uid);
+        }
+      });
     }
     AssessmentRepository.instance.removeResultsForSkill(skillTitle);
   }
@@ -667,6 +806,9 @@ class CourseTrackingService {
   void clearAllCourses() {
     _enrolledCourses.clear();
     _pendingUploadKeys.clear();
+    _pendingDeleteTitles.clear();
+    _pendingProgressKeys.clear();
+    _pendingResetKeys.clear();
     enrolledCoursesNotifier.value = [];
     _persistLocal();
   }
@@ -674,6 +816,9 @@ class CourseTrackingService {
   void resetInMemory() {
     _enrolledCourses.clear();
     _pendingUploadKeys.clear();
+    _pendingDeleteTitles.clear();
+    _pendingProgressKeys.clear();
+    _pendingResetKeys.clear();
     _loadedUserId = null;
     enrolledCoursesNotifier.value = [];
   }
