@@ -64,18 +64,13 @@ class AssessmentRepository {
     final rows = await ApiService.instance.fetchAssessmentResults(uid);
     if (rows == null || rows.isEmpty) return;
 
-    final existingKeys = _history
-        .map((r) =>
-            '${r.skillTitle.toLowerCase().trim()}|${r.earnedPoints}|${r.totalPoints}|${r.completedAt.toIso8601String().substring(0, 16)}')
-        .toSet();
-
     bool added = false;
     for (final row in rows) {
       final title = ((row['skill_name'] as String?) ?? '').trim();
       if (title.isEmpty) continue;
       final earned = (row['score'] as num?)?.toInt() ?? 0;
       final total = (row['total_score'] as num?)?.toInt() ?? 0;
-      final pct = (row['percentage'] as num?)?.toDouble() ?? 0.0;
+      final pct = double.tryParse(row['percentage']?.toString() ?? '') ?? 0.0;
       final levelStr = ((row['level'] as String?) ?? 'Beginner').toLowerCase();
       final level = SkillLevel.values.firstWhere(
         (l) => l.name == levelStr,
@@ -84,10 +79,12 @@ class AssessmentRepository {
       final completedAt =
           DateTime.tryParse(row['completed_at']?.toString() ?? '') ??
               DateTime.now();
-      final dedupKey =
-          '${title.toLowerCase()}|$earned|$total|${completedAt.toIso8601String().substring(0, 16)}';
-      if (existingKeys.contains(dedupKey)) continue;
-      existingKeys.add(dedupKey);
+      final isDuplicate = _history.any((r) =>
+          r.skillTitle.toLowerCase().trim() == title.toLowerCase() &&
+          r.earnedPoints == earned &&
+          r.totalPoints == total &&
+          r.completedAt.difference(completedAt).inMinutes.abs() < 2);
+      if (isDuplicate) continue;
 
       const zeroPerf = DifficultyPerformance(
         totalQuestions: 0,
