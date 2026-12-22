@@ -114,9 +114,13 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.borderLight),
+                      border: Border.all(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppTheme.borderDark
+                            : AppTheme.borderLight,
+                      ),
                       boxShadow: [
                         BoxShadow(
                           color: AppTheme.matchaBrew.withValues(alpha: 0.04),
@@ -150,10 +154,10 @@ class ContinuousLearningLanguagesScreen extends StatelessWidget {
                                       children: [
                                         Text(
                                           course.languageName,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: AppTheme.textPrimary,
+                                            color: Theme.of(context).colorScheme.onSurface,
                                           ),
                                         ),
                                         Text(

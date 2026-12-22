@@ -29,6 +29,7 @@ class SettingsService {
   static final SettingsService instance = SettingsService._internal();
   static const String _fontScaleKey = 'cutebuddie_font_scale';
   static const String _avatarKeyPrefix = 'profile_avatar_v1_';
+  static const String _pendingProfileKeyPrefix = 'profile_pending_upload_v1_';
   static const String _prefsKeyPrefix = 'learning_prefs_v1_';
   static const String _notifsKeyPrefix = 'notif_settings_v1_';
   final SettingsRepository _repository = SettingsRepository.instance;
@@ -83,9 +84,11 @@ class SettingsService {
 
     if (session.isLoggedIn && session.email != null) {
       String? cachedAvatar;
+      bool pendingUpload = false;
       try {
         final prefs = await SharedPreferences.getInstance();
         cachedAvatar = prefs.getString('$_avatarKeyPrefix${session.userId}');
+        pendingUpload = prefs.getBool('$_pendingProfileKeyPrefix${session.userId}') ?? false;
         final rawPrefs = prefs.getString('$_prefsKeyPrefix${session.userId}');
         if (rawPrefs != null && rawPrefs.isNotEmpty) {
           final parsedPrefs = LearningPreferences.fromMap(
@@ -112,7 +115,20 @@ class SettingsService {
       );
       _repository.updateUserProfile(updated);
       _profileNotifier.value = updated;
+      _pendingProfileUpload = pendingUpload;
     }
+  }
+
+  Future<void> _setPendingProfileUpload(int userId, bool pending) async {
+    _pendingProfileUpload = pending;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (pending) {
+        await prefs.setBool('$_pendingProfileKeyPrefix$userId', true);
+      } else {
+        await prefs.remove('$_pendingProfileKeyPrefix$userId');
+      }
+    } catch (_) {}
   }
 
   Future<void> _saveLocalAvatar(int userId, String avatarUrl) async {
@@ -128,7 +144,7 @@ class SettingsService {
     if (_pendingProfileUpload) {
       final pushed = await ApiService.instance.updateUserProfile(_profileNotifier.value, uid);
       if (pushed) {
-        _pendingProfileUpload = false;
+        await _setPendingProfileUpload(uid, false);
       }
     }
     final profile = await ApiService.instance.fetchUserProfile(uid);
@@ -139,24 +155,25 @@ class SettingsService {
       if (!_pendingProfileUpload && !recentlyEdited) {
         final localAvatar = _profileNotifier.value.avatarUrl.trim();
         final remoteAvatar = profile.avatarUrl.trim();
-        final hasValidLocalFile = !kIsWeb &&
-            localAvatar.isNotEmpty &&
-            !localAvatar.startsWith('preset:') &&
-            !localAvatar.startsWith('http://') &&
-            !localAvatar.startsWith('https://') &&
-            File(localAvatar).existsSync();
-        final remoteIsLocalMissing = !kIsWeb &&
-            remoteAvatar.isNotEmpty &&
-            !remoteAvatar.startsWith('preset:') &&
-            !remoteAvatar.startsWith('http://') &&
-            !remoteAvatar.startsWith('https://') &&
-            !File(remoteAvatar).existsSync();
+        bool isFilePath(String v) =>
+            !kIsWeb &&
+            v.isNotEmpty &&
+            !v.startsWith('preset:') &&
+            !v.startsWith('http://') &&
+            !v.startsWith('https://') &&
+            !v.startsWith('data:image/');
+
+        final hasValidLocalFile = isFilePath(localAvatar) && File(localAvatar).existsSync();
+        final hasLocalInlineOrPreset = localAvatar.startsWith('data:image/') || localAvatar.startsWith('preset:');
+        final remoteIsLocalMissing = isFilePath(remoteAvatar) && !File(remoteAvatar).existsSync();
 
         String resolvedAvatar;
         if (hasValidLocalFile && (remoteAvatar.isEmpty || remoteIsLocalMissing || remoteAvatar.startsWith('http'))) {
           resolvedAvatar = localAvatar;
         } else if (remoteAvatar.isNotEmpty && !remoteIsLocalMissing) {
           resolvedAvatar = remoteAvatar;
+        } else if (hasValidLocalFile || hasLocalInlineOrPreset) {
+          resolvedAvatar = localAvatar;
         } else {
           resolvedAvatar = localAvatar;
         }
@@ -249,13 +266,15 @@ class SettingsService {
 
   Future<bool> updateUserProfile(UserProfile newProfile) async {
     _lastProfileEditAt = DateTime.now();
-    _pendingProfileUpload = true;
     _repository.updateUserProfile(newProfile);
     _profileNotifier.value = newProfile;
     final uid = ApiService.instance.currentUserId;
+    await _setPendingProfileUpload(uid, true);
     await _saveLocalAvatar(uid, newProfile.avatarUrl);
     final ok = await ApiService.instance.updateUserProfile(newProfile, uid);
-    if (ok) _pendingProfileUpload = false;
+    if (ok) {
+      await _setPendingProfileUpload(uid, false);
+    }
     return ok;
   }
 

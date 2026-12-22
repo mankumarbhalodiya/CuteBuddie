@@ -1401,12 +1401,16 @@ function sendAppRedirect(res, targetUrl) {
           return sendJson(res, 400, { error: 'Full name must be between 2 and 80 characters.' });
         }
         cleanName = String(username).trim();
-        const [dupUser] = await pool.query(
-          'SELECT id FROM users WHERE LOWER(username) = ? AND id <> ? LIMIT 1',
-          [cleanName.toLowerCase(), userId]
-        );
-        if (dupUser.length > 0) {
-          return sendJson(res, 409, { error: 'This username is already taken.' });
+        const [selfRows] = await pool.query('SELECT username FROM users WHERE id = ? LIMIT 1', [userId]);
+        const currentName = (selfRows[0]?.username || '').trim().toLowerCase();
+        if (cleanName.toLowerCase() !== currentName) {
+          const [dupUser] = await pool.query(
+            'SELECT id FROM users WHERE LOWER(username) = ? AND id <> ? LIMIT 1',
+            [cleanName.toLowerCase(), userId]
+          );
+          if (dupUser.length > 0) {
+            return sendJson(res, 409, { error: 'This username is already taken.' });
+          }
         }
       }
 

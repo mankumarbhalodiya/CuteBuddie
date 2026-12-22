@@ -246,7 +246,9 @@ void main() {
       final nextButton = tester.widget<ElevatedButton>(nextButtonFinder);
       expect(nextButton.onPressed, isNull);
 
-      // Select an option (tap the first option 'Kotlin')
+      // Select an option (scroll into view if shuffled lower on 800x600 test screen)
+      await tester.ensureVisible(find.text('Kotlin'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Kotlin'));
       await tester.pump(const Duration(milliseconds: 300));
 

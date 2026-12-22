@@ -65,9 +65,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       content: Text(
                         synced
                             ? 'Name updated successfully'
-                            : 'Name saved locally — will sync when online',
+                            : 'Name updated locally (offline)',
                       ),
-                      backgroundColor: synced ? AppTheme.matchaBrew : Colors.orange,
+                      backgroundColor: AppTheme.matchaBrew,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -106,10 +106,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SnackBar(
             content: Text(
               synced
-                  ? 'Profile picture updated and synced'
-                  : 'Profile picture saved locally — will sync when online',
+                  ? 'Profile picture updated'
+                  : 'Profile picture saved locally (will sync when online)',
             ),
-            backgroundColor: synced ? AppTheme.matchaBrew : Colors.orange,
+            backgroundColor: AppTheme.matchaBrew,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -319,9 +319,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: AppTheme.white,
+                        color: Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: AppTheme.borderLight),
+                        border: Border.all(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.borderDark
+                              : AppTheme.borderLight,
+                        ),
                       ),
                       child: Column(
                         children: [
@@ -362,10 +366,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 children: [
                                   Text(
                                     profile.username,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
-                                      color: AppTheme.textPrimary,
+                                      color: Theme.of(context).colorScheme.onSurface,
                                     ),
                                   ),
                                   const SizedBox(width: 6),

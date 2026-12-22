@@ -261,7 +261,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppTheme.white,
+        backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
@@ -308,7 +308,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppTheme.white,
+        backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
@@ -374,7 +374,7 @@ class SettingsScreen extends StatelessWidget {
     final current = SettingsService.instance.learningPreferences.dailyLearningTime;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -385,9 +385,9 @@ class SettingsScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Daily Learning Time',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -407,7 +407,7 @@ class SettingsScreen extends StatelessWidget {
                     opt,
                     style: TextStyle(
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? AppTheme.matchaBrew : AppTheme.textPrimary,
+                      color: isSelected ? AppTheme.matchaBrew : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   onTap: () {
@@ -430,7 +430,7 @@ class SettingsScreen extends StatelessWidget {
     final current = SettingsService.instance.learningPreferences.primaryGoal;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -441,9 +441,9 @@ class SettingsScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Learning Goal',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -463,7 +463,7 @@ class SettingsScreen extends StatelessWidget {
                     opt,
                     style: TextStyle(
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? AppTheme.matchaBrew : AppTheme.textPrimary,
+                      color: isSelected ? AppTheme.matchaBrew : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   onTap: () {
@@ -577,56 +577,56 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: 'Profile picture, name & email',
                     onTap: () => _openProfileAccount(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.tune_rounded,
                     title: 'Learning Preferences',
-                    subtitle: 'Language, level, goal, time & reminders',
+                    subtitle: 'Language, goal, time & reminders',
                     onTap: () => _openLearningPrefs(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.palette_outlined,
                     title: 'Appearance',
                     subtitle: 'Theme mode, colors, font size & language',
                     onTap: () => _openAppearance(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     subtitle: 'Daily reminders, quiz, streak & progress alerts',
                     onTap: () => _openNotifications(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.insights_rounded,
                     title: 'Learning & Progress',
                     subtitle: 'Roadmaps, subjects, modules, history & calendar',
                     onTap: () => _openLearningProgress(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.security_rounded,
                     title: 'Privacy & Security',
                     subtitle: 'Password, privacy, data export & delete account',
                     onTap: () => _openPrivacySecurity(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.settings_applications_outlined,
                     title: 'General',
                     subtitle: 'App language, cache, storage, version & updates',
                     onTap: () => _openGeneral(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.help_outline_rounded,
                     title: 'Help & Support',
                     subtitle: 'Help center, FAQ, contact, report & feedback',
                     onTap: () => _openHelpSupport(context),
                   ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
+                  _settingsDivider(context),
                   _buildCategoryTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About',
@@ -712,7 +712,6 @@ class SettingsScreen extends StatelessWidget {
                   valueListenable: SettingsService.instance.preferencesNotifier,
                   builder: (context, prefs, _) {
                     final activeCourse = CourseTrackingService.instance.activeCourse;
-                    final autoLevel = SettingsService.instance.calculateLearningLevel();
                     return _buildSettingsCard([
                       ListTile(
                         leading: const Icon(Icons.code_rounded, color: AppTheme.matchaBrew),
@@ -720,22 +719,6 @@ class SettingsScreen extends StatelessWidget {
                         subtitle: Text(activeCourse?.languageName ?? 'Python', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LearningPreferencesScreen())),
-                      ),
-                      const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
-                      ListTile(
-                        leading: const Icon(Icons.trending_up_rounded, color: AppTheme.matchaBrew),
-                        title: const Text('Learning Level (Auto)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text('$autoLevel · Calculated from quiz & roadmap activity', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.auto_awesome_rounded, color: AppTheme.matchaBrew, size: 18),
-                        onTap: () {
-                          SettingsService.instance.recalculateLearningLevel();
-                          final updatedLevel = SettingsService.instance.calculateLearningLevel();
-                          _showInfoDialog(
-                            context,
-                            'Auto Learning Level: $updatedLevel',
-                            'Your learning level is automatically calculated from your quiz scores, roadmap milestone progress, and daily practice accuracy.',
-                          );
-                        },
                       ),
                       const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.borderLight),
                       ListTile(
@@ -1257,18 +1240,49 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _settingsDivider(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Divider(
+      height: 1,
+      indent: 56,
+      endIndent: 16,
+      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+    );
+  }
+
   Widget _buildCategoryTile({
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return ListTile(
-      leading: Icon(icon, color: AppTheme.matchaBrew),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
-      onTap: onTap,
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return ListTile(
+          leading: Icon(icon, color: AppTheme.matchaBrew),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary,
+            ),
+          ),
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            color: isDark ? Colors.white54 : AppTheme.textMuted,
+          ),
+          onTap: onTap,
+        );
+      },
     );
   }
 

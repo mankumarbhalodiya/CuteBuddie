@@ -22,28 +22,32 @@ class PrivacyScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppTheme.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.borderLight),
+                  border: Border.all(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.borderDark
+                        : AppTheme.borderLight,
+                  ),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.privacy_tip_outlined, color: AppTheme.matchaBrew, size: 24),
-                        SizedBox(width: 10),
+                        const Icon(Icons.privacy_tip_outlined, color: AppTheme.matchaBrew, size: 24),
+                        const SizedBox(width: 10),
                         Text(
                           'Your Privacy & Data',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 14),
+                    const SizedBox(height: 14),
                     Text(
                       'Cutebuddie respects your privacy and commits to transparent data handling.\n\n'
                       '• Local Storage: Currently, all quiz responses, score history, learning preferences, and roadmap milestones are stored exclusively on your local device.\n\n'
@@ -52,7 +56,9 @@ class PrivacyScreen extends StatelessWidget {
                       '• Data Control: You can clear or reset your stored device data at any time from the Account Data tab.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppTheme.textSecondary,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppTheme.textSecondaryDark
+                            : AppTheme.textSecondary,
                         height: 1.55,
                       ),
                     ),

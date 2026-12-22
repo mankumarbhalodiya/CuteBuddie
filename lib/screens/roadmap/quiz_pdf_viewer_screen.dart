@@ -12,8 +12,17 @@ class QuizPdfViewerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = Theme.of(context).cardColor;
+    final primaryText = Theme.of(context).colorScheme.onSurface;
+    final secondaryText = isDark ? AppTheme.textSecondaryDark : const Color(0xFF52525B);
+    final optionText = isDark ? Colors.white70 : const Color(0xFF3F3F46);
+    final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+    final scoreBoxBg = isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF4F4F5);
+    final scoreBoxBorder = isDark ? AppTheme.borderDark : const Color(0xFFE4E4E7);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E7),
+      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFE4E4E7),
       appBar: AppBar(
         title: Text('${report.subjectName} · Quiz PDF'),
       ),
@@ -24,12 +33,12 @@ class QuizPdfViewerScreen extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: sheetBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderLight),
+              border: Border.all(color: borderCol),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
                   blurRadius: 14,
                   offset: const Offset(0, 6),
                 ),
@@ -42,19 +51,19 @@ class QuizPdfViewerScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'CUTEBUDDIE QUIZ REPORT (PDF)',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
-                        color: Color(0xFF52525B),
+                        color: secondaryText,
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111111),
+                        color: isDark ? AppTheme.matchaBrew : const Color(0xFF111111),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Text(
@@ -71,40 +80,40 @@ class QuizPdfViewerScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   report.subjectName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF111111),
+                    color: primaryText,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Domain: ${report.category} · Level: ${report.level}',
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF52525B)),
+                  style: TextStyle(fontSize: 12.5, color: secondaryText),
                 ),
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4F4F5),
+                    color: scoreBoxBg,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE4E4E7)),
+                    border: Border.all(color: scoreBoxBorder),
                   ),
                   child: Text(
                     'Score: ${report.scorePercentage}% (${report.earnedPoints}/${report.totalPoints} pts) · Completed: ${report.completedAt.toLocal().toString().split('.').first}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF111111),
+                      color: primaryText,
                     ),
                   ),
                 ),
                 const Divider(height: 28),
                 if (report.items.isEmpty)
-                  const Text(
+                  Text(
                     'Quiz summary recorded. Retake or complete a quiz to include full question-by-question answers in this PDF.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF52525B)),
+                    style: TextStyle(fontSize: 13, color: secondaryText),
                   )
                 else
                   ...List.generate(report.items.length, (i) {
@@ -124,10 +133,10 @@ class QuizPdfViewerScreen extends StatelessWidget {
                         children: [
                           Text(
                             '${i + 1}. ${item.question}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF111111),
+                              color: primaryText,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -139,9 +148,9 @@ class QuizPdfViewerScreen extends StatelessWidget {
                               padding: const EdgeInsets.only(left: 10, bottom: 2),
                               child: Text(
                                 '$lbl) ${item.options[optIdx]}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF3F3F46),
+                                  color: optionText,
                                 ),
                               ),
                             );
@@ -153,16 +162,16 @@ class QuizPdfViewerScreen extends StatelessWidget {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: item.isCorrect
-                                  ? const Color(0xFF15803D)
+                                  ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D))
                                   : Colors.redAccent,
                             ),
                           ),
                           Text(
                             'Correct Answer: $corrText',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF111111),
+                              color: primaryText,
                             ),
                           ),
                         ],

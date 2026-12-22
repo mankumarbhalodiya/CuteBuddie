@@ -56,141 +56,150 @@ class _LearningPreferencesScreenState extends State<LearningPreferencesScreen> {
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // SECTION 1: Daily Learning Time
-                const Text(
-                  'Daily Learning Commitment',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'How much time do you want to invest each day?',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                Material(
-                  color: AppTheme.white,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
+            child: Builder(
+              builder: (context) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final cardBg = Theme.of(context).cardColor;
+                final textPrimary = Theme.of(context).colorScheme.onSurface;
+                final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+                final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // SECTION 1: Daily Learning Time
+                    Text(
+                      'Daily Learning Commitment',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'How much time do you want to invest each day?',
+                      style: TextStyle(fontSize: 12, color: textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderLight),
+                      clipBehavior: Clip.antiAlias,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderCol),
+                        ),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < LearningPreferences.dailyTimeOptions.length; i++) ...[
+                              if (i > 0) Divider(height: 1, indent: 50, endIndent: 16, color: borderCol),
+                              _PreferenceOptionTile(
+                                title: LearningPreferences.dailyTimeOptions[i],
+                                isSelected: _dailyTime == LearningPreferences.dailyTimeOptions[i],
+                                onTap: () => setState(() => _dailyTime = LearningPreferences.dailyTimeOptions[i]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < LearningPreferences.dailyTimeOptions.length; i++) ...[
-                          if (i > 0) const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
-                          _PreferenceOptionTile(
-                            title: LearningPreferences.dailyTimeOptions[i],
-                            isSelected: _dailyTime == LearningPreferences.dailyTimeOptions[i],
-                            onTap: () => setState(() => _dailyTime = LearningPreferences.dailyTimeOptions[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                // SECTION 2: Preferred Learning Style
-                const Text(
-                  'Preferred Learning Style',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Select the method that works best for your schedule.',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                Material(
-                  color: AppTheme.white,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
+                    // SECTION 2: Preferred Learning Style
+                    Text(
+                      'Preferred Learning Style',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Select the method that works best for your schedule.',
+                      style: TextStyle(fontSize: 12, color: textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderLight),
+                      clipBehavior: Clip.antiAlias,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderCol),
+                        ),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < LearningPreferences.styleOptions.length; i++) ...[
+                              if (i > 0) Divider(height: 1, indent: 50, endIndent: 16, color: borderCol),
+                              _PreferenceOptionTile(
+                                title: LearningPreferences.styleOptions[i],
+                                isSelected: _style == LearningPreferences.styleOptions[i],
+                                onTap: () => setState(() => _style = LearningPreferences.styleOptions[i]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < LearningPreferences.styleOptions.length; i++) ...[
-                          if (i > 0) const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
-                          _PreferenceOptionTile(
-                            title: LearningPreferences.styleOptions[i],
-                            isSelected: _style == LearningPreferences.styleOptions[i],
-                            onTap: () => setState(() => _style = LearningPreferences.styleOptions[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                // SECTION 3: Primary Career / Skill Goal
-                const Text(
-                  'Primary Focus & Goal',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Material(
-                  color: AppTheme.white,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
+                    // SECTION 3: Primary Career / Skill Goal
+                    Text(
+                      'Primary Focus & Goal',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderLight),
+                      clipBehavior: Clip.antiAlias,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderCol),
+                        ),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < LearningPreferences.goalOptions.length; i++) ...[
+                              if (i > 0) Divider(height: 1, indent: 50, endIndent: 16, color: borderCol),
+                              _PreferenceOptionTile(
+                                title: LearningPreferences.goalOptions[i],
+                                isSelected: _goal == LearningPreferences.goalOptions[i],
+                                onTap: () => setState(() => _goal = LearningPreferences.goalOptions[i]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < LearningPreferences.goalOptions.length; i++) ...[
-                          if (i > 0) const Divider(height: 1, indent: 50, endIndent: 16, color: AppTheme.borderLight),
-                          _PreferenceOptionTile(
-                            title: LearningPreferences.goalOptions[i],
-                            isSelected: _goal == LearningPreferences.goalOptions[i],
-                            onTap: () => setState(() => _goal = LearningPreferences.goalOptions[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
+                    const SizedBox(height: 32),
 
-                // Save CTA
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _savePreferences,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: AppTheme.matchaBrew,
+                    // Save CTA
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _savePreferences,
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          backgroundColor: AppTheme.matchaBrew,
+                        ),
+                        child: const Text(
+                          'Save Preferences',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     ),
-                    child: const Text(
-                      'Save Preferences',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
+                    const SizedBox(height: 24),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -230,7 +239,7 @@ class _PreferenceOptionTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: AppTheme.textPrimary,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),

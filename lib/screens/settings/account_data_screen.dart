@@ -21,18 +21,23 @@ class AccountDataScreen extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             children: [
-              const Text(
+              Text(
                 'Data Stored on Device',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Review your local data footprint and manage local caches.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.textSecondaryDark
+                      : AppTheme.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -42,24 +47,27 @@ class AccountDataScreen extends StatelessWidget {
                 builder: (context, history, _) {
                   final profile = SettingsService.instance.userProfile;
                   final prefs = SettingsService.instance.learningPreferences;
+                  final isDark = Theme.of(context).brightness == Brightness.dark;
+                  final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+                  final dividerCol = isDark ? Colors.white10 : AppTheme.inputFill;
 
                   return Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.borderLight),
+                      border: Border.all(color: borderCol),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _DataRow(label: 'Assessment History Records', value: '${history.length} attempts'),
-                        const Divider(height: 16, color: AppTheme.inputFill),
+                        Divider(height: 16, color: dividerCol),
                         _DataRow(label: 'Active Roadmap', value: profile.activeRoadmap),
-                        const Divider(height: 16, color: AppTheme.inputFill),
+                        Divider(height: 16, color: dividerCol),
                         _DataRow(label: 'Daily Study Commitment', value: prefs.dailyLearningTime),
-                        const Divider(height: 16, color: AppTheme.inputFill),
-                        _DataRow(label: 'Storage Mode', value: 'Device Local Storage'),
+                        Divider(height: 16, color: dividerCol),
+                        const _DataRow(label: 'Storage Mode', value: 'Device Local Storage'),
                       ],
                     ),
                   );
@@ -69,20 +77,32 @@ class AccountDataScreen extends StatelessWidget {
 
               // Actions
               Material(
-                color: AppTheme.white,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.borderDark
+                          : AppTheme.borderLight,
+                    ),
                   ),
                   child: Column(
                   children: [
                     ListTile(
                       leading: const Icon(Icons.download_rounded, color: AppTheme.matchaBrew),
                       title: const Text('Export Data Summary', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: const Text('View a formatted summary of your local profile and history', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      subtitle: Text(
+                        'View a formatted summary of your local profile and history',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.textSecondaryDark
+                              : AppTheme.textSecondary,
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                       onTap: () {
                         final history = AssessmentService.instance.history;
@@ -90,7 +110,7 @@ class AccountDataScreen extends StatelessWidget {
                         showDialog(
                           context: context,
                           builder: (dialogCtx) => AlertDialog(
-                            backgroundColor: AppTheme.white,
+                            backgroundColor: Theme.of(dialogCtx).cardColor,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                             title: const Text('Data Summary', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                             content: SingleChildScrollView(
@@ -112,17 +132,32 @@ class AccountDataScreen extends StatelessWidget {
                         );
                       },
                     ),
-                    const Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.borderLight),
+                    Divider(
+                      height: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.borderDark
+                          : AppTheme.borderLight,
+                    ),
                     ListTile(
                       leading: const Icon(Icons.cleaning_services_rounded, color: Colors.orangeAccent),
                       title: const Text('Clear Assessment History', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: const Text('Removes all completed quiz results from this device', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      subtitle: Text(
+                        'Removes all completed quiz results from this device',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.textSecondaryDark
+                              : AppTheme.textSecondary,
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
                       onTap: () {
                         showDialog(
                           context: context,
                           builder: (dialogCtx) => AlertDialog(
-                            backgroundColor: AppTheme.white,
+                            backgroundColor: Theme.of(dialogCtx).cardColor,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                             title: const Text('Clear History?'),
                             content: const Text('Are you sure you want to clear your local assessment history? This action cannot be undone.'),
@@ -161,18 +196,30 @@ class AccountDataScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppTheme.inputFill,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : AppTheme.inputFill,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.borderLight),
+                  border: Border.all(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.borderDark
+                        : AppTheme.borderLight,
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.cloud_off_rounded, color: AppTheme.matchaBrew, size: 22),
-                    SizedBox(width: 12),
+                    const Icon(Icons.cloud_off_rounded, color: AppTheme.matchaBrew, size: 22),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Cloud sync repository abstractions are pre-configured and ready to connect to Firebase or Supabase in upcoming versions.',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.textSecondaryDark
+                              : AppTheme.textSecondary,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
@@ -194,11 +241,25 @@ class _DataRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
       ],
     );
   }

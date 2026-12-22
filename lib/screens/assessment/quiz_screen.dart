@@ -72,26 +72,29 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final textPrimary = Theme.of(dialogContext).colorScheme.onSurface;
+        final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
         return AlertDialog(
-          backgroundColor: AppTheme.white,
+          backgroundColor: Theme.of(dialogContext).cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
-              SizedBox(width: 10),
+              const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
+              const SizedBox(width: 10),
               Text(
                 'Assessment Terminated',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: textPrimary,
                 ),
               ),
             ],
           ),
-          content: const Text(
+          content: Text(
             'Leaving or switching away from the application is not permitted during an active assessment to maintain testing integrity.\n\nYour quiz session has ended and no score was recorded. You can restart fresh whenever you are ready.',
-            style: TextStyle(fontSize: 14, color: AppTheme.textSecondary, height: 1.5),
+            style: TextStyle(fontSize: 14, color: textSecondary, height: 1.5),
           ),
           actions: [
             TextButton(
@@ -192,26 +195,29 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final textPrimary = Theme.of(dialogContext).colorScheme.onSurface;
+        final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
         return AlertDialog(
-          backgroundColor: AppTheme.white,
+          backgroundColor: Theme.of(dialogContext).cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.exit_to_app_rounded, color: AppTheme.matchaBrew, size: 24),
-              SizedBox(width: 10),
+              const Icon(Icons.exit_to_app_rounded, color: AppTheme.matchaBrew, size: 24),
+              const SizedBox(width: 10),
               Text(
                 'Exit Quiz?',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: textPrimary,
                 ),
               ),
             ],
           ),
           content: Text(
             'Are you sure you want to exit the ${widget.assessment.skillTitle} quiz?\n\nYour current progress (${_currentIndex + 1} of ${widget.assessment.totalQuestions} questions) will not be saved.',
-            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary, height: 1.5),
+            style: TextStyle(fontSize: 14, color: textSecondary, height: 1.5),
           ),
           actions: [
             TextButton(
@@ -252,6 +258,12 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     final isLast = _currentIndex == totalQuestions - 1;
     final progress = (_currentIndex + 1) / totalQuestions;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = Theme.of(context).cardColor;
+    final textPrimary = Theme.of(context).colorScheme.onSurface;
+    final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+    final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -260,18 +272,18 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         }
       },
       child: Scaffold(
-        backgroundColor: AppTheme.backgroundLight,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: TextButton.icon(
             onPressed: _confirmExitQuiz,
-            icon: const Icon(Icons.close_rounded, size: 18, color: AppTheme.textPrimary),
-            label: const Text(
+            icon: Icon(Icons.close_rounded, size: 18, color: textPrimary),
+            label: Text(
               'Exit',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+                color: textPrimary,
               ),
             ),
             style: TextButton.styleFrom(
@@ -363,12 +375,12 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                             width: double.infinity,
                             padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: AppTheme.white,
+                              color: cardBg,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppTheme.borderLight),
+                              border: Border.all(color: borderCol),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppTheme.matchaBrew.withValues(alpha: 0.04),
+                                  color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.08 : 0.04),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
@@ -379,20 +391,20 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                               children: [
                                 Text(
                                   'Question ${_currentIndex + 1} of $totalQuestions',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppTheme.textMuted,
+                                    color: isDark ? Colors.white54 : AppTheme.textMuted,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
                                   currentQuestion.question,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.textPrimary,
+                                    color: textPrimary,
                                     height: 1.45,
                                   ),
                                 ),
@@ -420,7 +432,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.amber.shade900,
+                                  color: isDark ? Colors.amber.shade300 : Colors.amber.shade900,
                                 ),
                               ),
                             ),
@@ -430,15 +442,21 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                               margin: const EdgeInsets.only(bottom: 16),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.amber.shade50,
+                                color: isDark
+                                    ? Colors.amber.withValues(alpha: 0.14)
+                                    : Colors.amber.shade50,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.amber.shade200),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.amber.withValues(alpha: 0.35)
+                                      : Colors.amber.shade200,
+                                ),
                               ),
                               child: Text(
                                 '💡 Hint: ${currentQuestion.hint}',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.brown.shade800,
+                                  color: isDark ? Colors.amber.shade200 : Colors.brown.shade800,
                                   height: 1.4,
                                 ),
                               ),
@@ -446,12 +464,12 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                         ],
 
                         // 4 Options
-                        const Text(
+                        Text(
                           'Select your answer:',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.textSecondary,
+                            color: textSecondary,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -474,11 +492,11 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? AppTheme.matchaBrew.withValues(alpha: 0.1)
-                                      : AppTheme.white,
+                                      ? AppTheme.matchaBrew.withValues(alpha: isDark ? 0.18 : 0.1)
+                                      : cardBg,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: isSelected ? AppTheme.matchaBrew : AppTheme.borderLight,
+                                    color: isSelected ? AppTheme.matchaBrew : borderCol,
                                     width: isSelected ? 2 : 1,
                                   ),
                                 ),
@@ -490,7 +508,11 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                       height: 28,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: isSelected ? AppTheme.matchaBrew : AppTheme.inputFill,
+                                        color: isSelected
+                                            ? AppTheme.matchaBrew
+                                            : (isDark
+                                                ? Colors.white.withValues(alpha: 0.08)
+                                                : AppTheme.inputFill),
                                       ),
                                       alignment: Alignment.center,
                                       child: Text(
@@ -498,7 +520,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
-                                          color: isSelected ? AppTheme.white : AppTheme.textPrimary,
+                                          color: isSelected ? AppTheme.white : textPrimary,
                                         ),
                                       ),
                                     ),
@@ -509,7 +531,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                          color: AppTheme.textPrimary,
+                                          color: textPrimary,
                                           height: 1.35,
                                         ),
                                       ),
@@ -529,11 +551,11 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
-                    border: const Border(top: BorderSide(color: AppTheme.borderLight)),
+                    color: cardBg,
+                    border: Border(top: BorderSide(color: borderCol)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
+                        color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
                         blurRadius: 10,
                         offset: const Offset(0, -4),
                       ),
@@ -548,8 +570,10 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.matchaBrew,
                         foregroundColor: AppTheme.white,
-                        disabledBackgroundColor: AppTheme.borderLight,
-                        disabledForegroundColor: AppTheme.textMuted,
+                        disabledBackgroundColor:
+                            isDark ? Colors.white12 : AppTheme.borderLight,
+                        disabledForegroundColor:
+                            isDark ? Colors.white38 : AppTheme.textMuted,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

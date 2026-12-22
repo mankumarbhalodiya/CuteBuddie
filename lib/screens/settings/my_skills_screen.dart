@@ -70,22 +70,24 @@ class MySkillsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        const Text(
+                        Text(
                           'You haven\'t started learning any skills yet.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Explore skills and start your first personalized roadmap.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: AppTheme.textSecondary,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? AppTheme.textSecondaryDark
+                                : AppTheme.textSecondary,
                             height: 1.45,
                           ),
                         ),
@@ -128,15 +130,20 @@ class MySkillsScreen extends StatelessWidget {
                           : 'Not Taken');
                   final assessedDate = latestAssessment?.completedAt ?? course.quizCompletedAt;
 
+                  final isDark = Theme.of(context).brightness == Brightness.dark;
+                  final textPrimary = Theme.of(context).colorScheme.onSurface;
+                  final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+                  final textMuted = isDark ? Colors.white54 : AppTheme.textMuted;
+
                   return Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.borderLight),
+                      border: Border.all(color: borderCol),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.matchaBrew.withValues(alpha: 0.04),
+                          color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.08 : 0.04),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -152,17 +159,17 @@ class MySkillsScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 course.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
+                                  color: textPrimary,
                                 ),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: AppTheme.matchaBrew.withValues(alpha: 0.1),
+                                color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.2 : 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -185,11 +192,11 @@ class MySkillsScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Assessment Score', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                                  Text('Assessment Score', style: TextStyle(fontSize: 11, color: textMuted)),
                                   const SizedBox(height: 2),
                                   Text(
                                     scoreText,
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
                                   ),
                                 ],
                               ),
@@ -198,7 +205,7 @@ class MySkillsScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Roadmap Progress', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                                  Text('Roadmap Progress', style: TextStyle(fontSize: 11, color: textMuted)),
                                   const SizedBox(height: 2),
                                   Text(
                                     '${course.progressPercentage}% (${course.completedPhaseIndices.length}/${course.phases.length})',
@@ -213,7 +220,7 @@ class MySkillsScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           Text(
                             'Last Assessed: ${_formatDate(assessedDate)}',
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                            style: TextStyle(fontSize: 11, color: textMuted),
                           ),
                         ],
                         const SizedBox(height: 14),
@@ -254,8 +261,8 @@ class MySkillsScreen extends StatelessWidget {
                                   icon: const Icon(Icons.history_edu_rounded, size: 15),
                                   label: const Text('Assessment'),
                                   style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(color: AppTheme.borderLight),
-                                    foregroundColor: AppTheme.textPrimary,
+                                    side: BorderSide(color: borderCol),
+                                    foregroundColor: textPrimary,
                                     padding: const EdgeInsets.symmetric(vertical: 10),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   ),

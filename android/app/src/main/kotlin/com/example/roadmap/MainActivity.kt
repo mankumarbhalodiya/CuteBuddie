@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -291,20 +293,44 @@ class MainActivity : FlutterActivity() {
             try {
                 val uri = data.data!!
                 val outFile = File(filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
+                var rotationDegrees = 0f
+                try {
+                    contentResolver.openInputStream(uri)?.use { exifStream ->
+                        val exif = ExifInterface(exifStream)
+                        rotationDegrees = when (exif.getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    }
+                } catch (_: Exception) {}
+
                 val decoded = contentResolver.openInputStream(uri)?.use { input ->
                     BitmapFactory.decodeStream(input)
                 }
                 if (decoded != null) {
+                    val oriented = if (rotationDegrees != 0f) {
+                        val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also {
+                            if (it != decoded) decoded.recycle()
+                        }
+                    } else {
+                        decoded
+                    }
                     val maxDim = 256
-                    val scale = minOf(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height, 1f)
-                    val targetW = (decoded.width * scale).toInt().coerceAtLeast(1)
-                    val targetH = (decoded.height * scale).toInt().coerceAtLeast(1)
-                    val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+                    val scale = minOf(maxDim.toFloat() / oriented.width, maxDim.toFloat() / oriented.height, 1f)
+                    val targetW = (oriented.width * scale).toInt().coerceAtLeast(1)
+                    val targetH = (oriented.height * scale).toInt().coerceAtLeast(1)
+                    val scaled = Bitmap.createScaledBitmap(oriented, targetW, targetH, true)
                     outFile.outputStream().use { output ->
                         scaled.compress(Bitmap.CompressFormat.JPEG, 75, output)
                     }
-                    if (scaled != decoded) scaled.recycle()
-                    decoded.recycle()
+                    if (scaled != oriented) scaled.recycle()
+                    oriented.recycle()
                 } else {
                     contentResolver.openInputStream(uri)?.use { input ->
                         outFile.outputStream().use { output ->

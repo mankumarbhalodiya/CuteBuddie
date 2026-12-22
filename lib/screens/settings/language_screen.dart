@@ -19,33 +19,38 @@ class LanguageScreen extends StatelessWidget {
           child: ValueListenableBuilder<String>(
             valueListenable: SettingsService.instance.languageNotifier,
             builder: (context, currentLang, _) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              final cardBg = Theme.of(context).cardColor;
+              final textPrimary = Theme.of(context).colorScheme.onSurface;
+              final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+              final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
               return ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 children: [
-                  const Text(
+                  Text(
                     'App Language',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: textPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Select your preferred display language for roadmaps and assessments.',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                    style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                   const SizedBox(height: 14),
 
                   Material(
-                    color: AppTheme.white,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(16),
                     clipBehavior: Clip.antiAlias,
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderLight),
+                        border: Border.all(color: borderCol),
                       ),
                       child: InkWell(
                         onTap: () => SettingsService.instance.setLanguage('English'),
@@ -59,13 +64,13 @@ class LanguageScreen extends StatelessWidget {
                                 size: 20,
                               ),
                               const SizedBox(width: 14),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('English (US)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
-                                    SizedBox(height: 2),
-                                    Text('Primary supported language', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                                    Text('English (US)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
+                                    const SizedBox(height: 2),
+                                    Text('Primary supported language', style: TextStyle(fontSize: 12, color: textSecondary)),
                                   ],
                                 ),
                               ),
@@ -81,19 +86,19 @@ class LanguageScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppTheme.inputFill,
+                      color: isDark ? Colors.white.withValues(alpha: 0.05) : AppTheme.inputFill,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppTheme.borderLight),
+                      border: Border.all(color: borderCol),
                     ),
-                    child: const Row(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.translate_rounded, color: AppTheme.matchaBrew, size: 20),
-                        SizedBox(width: 12),
+                        const Icon(Icons.translate_rounded, color: AppTheme.matchaBrew, size: 20),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'Additional international language packs (Spanish, French, German, Hindi, Japanese) are currently in curation and will become available in future updates.',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.45),
+                            style: TextStyle(fontSize: 12, color: textSecondary, height: 1.45),
                           ),
                         ),
                       ],

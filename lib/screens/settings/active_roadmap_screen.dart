@@ -136,116 +136,129 @@ class ActiveRoadmapScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Main Active Roadmap Card
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppTheme.borderLight),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.matchaBrew.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                    Builder(
+                      builder: (context) {
+                        final isDark = Theme.of(context).brightness == Brightness.dark;
+                        final textPrimary = Theme.of(context).colorScheme.onSurface;
+                        final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+                        final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+                        final dividerCol = isDark ? Colors.white10 : AppTheme.inputFill;
+
+                        return Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: borderCol),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.08 : 0.05),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.matchaBrew.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.stars_rounded, size: 14, color: AppTheme.matchaBrew),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'ACTIVE ROADMAP',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppTheme.matchaBrew,
-                                      ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.2 : 0.12),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                  ],
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.stars_rounded, size: 14, color: AppTheme.matchaBrew),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'ACTIVE ROADMAP',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppTheme.matchaBrew,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    'Started ${_formatDate(course.enrolledAt)}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark ? Colors.white54 : AppTheme.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                course.title,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: textPrimary,
                                 ),
                               ),
+                              const SizedBox(height: 4),
                               Text(
-                                'Started ${_formatDate(course.enrolledAt)}',
-                                style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                                course.description,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Real Progress Bar
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Roadmap Progress',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                                  ),
+                                  Text(
+                                    '${course.progressPercentage}%',
+                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.matchaBrew),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: course.phases.isEmpty ? 0 : course.progressPercentage / 100,
+                                  minHeight: 10,
+                                  backgroundColor: isDark ? Colors.white12 : AppTheme.inputFill,
+                                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.matchaBrew),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+
+                              // Stats Grid: Level, Current Stage, Current Topic
+                              _StatRow(label: 'Skill Level', value: levelStr),
+                              Divider(height: 20, color: dividerCol),
+                              _StatRow(
+                                label: 'Current Stage',
+                                value: currentPhase?.title ?? 'Not Started',
+                              ),
+                              Divider(height: 20, color: dividerCol),
+                              _StatRow(label: 'Current Topic', value: currentTopic),
+                              Divider(height: 20, color: dividerCol),
+                              _StatRow(
+                                label: 'Milestones Completed',
+                                value: '${course.completedPhaseIndices.length} / ${course.phases.length}',
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            course.title,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            course.description,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textSecondary,
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
-                          // Real Progress Bar
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Roadmap Progress',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
-                              ),
-                              Text(
-                                '${course.progressPercentage}%',
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.matchaBrew),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: course.phases.isEmpty ? 0 : course.progressPercentage / 100,
-                              minHeight: 10,
-                              backgroundColor: AppTheme.inputFill,
-                              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.matchaBrew),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-
-                          // Stats Grid: Level, Current Stage, Current Topic
-                          _StatRow(label: 'Skill Level', value: levelStr),
-                          const Divider(height: 20, color: AppTheme.inputFill),
-                          _StatRow(
-                            label: 'Current Stage',
-                            value: currentPhase?.title ?? 'Not Started',
-                          ),
-                          const Divider(height: 20, color: AppTheme.inputFill),
-                          _StatRow(label: 'Current Topic', value: currentTopic),
-                          const Divider(height: 20, color: AppTheme.inputFill),
-                          _StatRow(
-                            label: 'Milestones Completed',
-                            value: '${course.completedPhaseIndices.length} / ${course.phases.length}',
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 20),
 
@@ -313,23 +326,27 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),

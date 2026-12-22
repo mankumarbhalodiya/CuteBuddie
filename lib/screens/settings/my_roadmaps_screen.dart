@@ -143,10 +143,14 @@ class MyRoadmapsScreen extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: course.isActive ? AppTheme.matchaBrew : AppTheme.borderLight,
+                        color: course.isActive
+                            ? AppTheme.matchaBrew
+                            : (Theme.of(context).brightness == Brightness.dark
+                                ? AppTheme.borderDark
+                                : AppTheme.borderLight),
                         width: course.isActive ? 1.6 : 1,
                       ),
                       boxShadow: [
@@ -170,10 +174,10 @@ class MyRoadmapsScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     course.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.bold,
-                                      color: AppTheme.textPrimary,
+                                      color: Theme.of(context).colorScheme.onSurface,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -194,7 +198,7 @@ class MyRoadmapsScreen extends StatelessWidget {
                                     ? AppTheme.matchaBrew.withValues(alpha: 0.12)
                                     : (isCompleted
                                         ? Colors.green.withValues(alpha: 0.12)
-                                        : AppTheme.inputFill),
+                                        : Theme.of(context).colorScheme.surfaceContainerHighest),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(

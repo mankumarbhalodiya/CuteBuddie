@@ -140,6 +140,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   TextField(
                     controller: _searchController,
                     focusNode: _searchFocusNode,
+                    style: TextStyle(color: primaryText, fontSize: 14),
                     onTap: () {
                       if (!_isSearchActive) {
                         setState(() {
@@ -193,7 +194,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 20),
+                              icon: Icon(
+                                Icons.clear_rounded,
+                                size: 20,
+                                color: secondaryText,
+                              ),
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() {

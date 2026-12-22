@@ -35,8 +35,15 @@ class AssessmentResultScreen extends StatelessWidget {
         break;
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = Theme.of(context).cardColor;
+    final textPrimary = Theme.of(context).colorScheme.onSurface;
+    final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+    final textMuted = isDark ? Colors.white54 : AppTheme.textMuted;
+    final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(isReviewMode ? 'Assessment Details' : 'Assessment Result'),
         centerTitle: true,
@@ -68,12 +75,12 @@ class AssessmentResultScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(color: borderCol),
                     boxShadow: [
                       BoxShadow(
-                        color: AppTheme.matchaBrew.withValues(alpha: 0.05),
+                        color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.08 : 0.05),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -84,7 +91,7 @@ class AssessmentResultScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppTheme.matchaBrew.withValues(alpha: 0.1),
+                          color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.22 : 0.1),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -102,19 +109,19 @@ class AssessmentResultScreen extends StatelessWidget {
                       // Circle / Percentage
                       Text(
                         '${result.percentage.toInt()}%',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 54,
                           fontWeight: FontWeight.w900,
-                          color: AppTheme.textPrimary,
+                          color: textPrimary,
                           letterSpacing: -1,
                         ),
                       ),
                       Text(
                         '${result.earnedPoints} of ${result.totalPoints} weighted points earned',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppTheme.textMuted,
+                          color: textMuted,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -146,9 +153,9 @@ class AssessmentResultScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         level.badgeDescription,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.textSecondary,
+                          color: textSecondary,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -158,12 +165,12 @@ class AssessmentResultScreen extends StatelessWidget {
                 const SizedBox(height: 22),
 
                 // Difficulty Performance Cards
-                const Text(
+                Text(
                   'Difficulty Performance',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -197,21 +204,21 @@ class AssessmentResultScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // Topic Mastery Analysis
-                const Text(
+                Text(
                   'Topic Analysis',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(color: borderCol),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,10 +231,10 @@ class AssessmentResultScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               'Strong Areas (${result.strongTopics.length})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: textPrimary,
                               ),
                             ),
                           ],
@@ -262,10 +269,10 @@ class AssessmentResultScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               'Moderate Areas (${result.moderateTopics.length})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: textPrimary,
                               ),
                             ),
                           ],
@@ -277,9 +284,9 @@ class AssessmentResultScreen extends StatelessWidget {
                           children: result.moderateTopics.map((t) {
                             return Chip(
                               label: Text(t),
-                              backgroundColor: Colors.amber.withValues(alpha: 0.12),
+                              backgroundColor: Colors.amber.withValues(alpha: isDark ? 0.2 : 0.12),
                               labelStyle: TextStyle(
-                                color: Colors.amber.shade900,
+                                color: isDark ? Colors.amber.shade300 : Colors.amber.shade900,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
                               ),
@@ -300,10 +307,10 @@ class AssessmentResultScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             Text(
                               'Needs Improvement (${result.weakTopics.length})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: textPrimary,
                               ),
                             ),
                           ],
@@ -333,21 +340,21 @@ class AssessmentResultScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // Recommended Next Steps
-                const Text(
+                Text(
                   'Recommended Next Steps',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppTheme.white,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.borderLight),
+                    border: Border.all(color: borderCol),
                   ),
                   child: Column(
                     children: List.generate(result.recommendedNextSteps.length, (idx) {
@@ -378,9 +385,9 @@ class AssessmentResultScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 step,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: AppTheme.textPrimary,
+                                  color: textPrimary,
                                   height: 1.4,
                                 ),
                               ),
@@ -522,12 +529,13 @@ class _DifficultyStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderLight),
+        border: Border.all(color: isDark ? AppTheme.borderDark : AppTheme.borderLight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,18 +551,18 @@ class _DifficultyStatCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '${perf.percentage.toInt()}%',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             '${perf.correctQuestions}/${perf.totalQuestions} correct',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: AppTheme.textMuted,
+              color: isDark ? Colors.white54 : AppTheme.textMuted,
             ),
           ),
         ],

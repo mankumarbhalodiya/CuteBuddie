@@ -155,12 +155,12 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Issue Category',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -173,9 +173,11 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                       label: Text(cat),
                       selected: isSelected,
                       selectedColor: AppTheme.matchaBrew,
-                      backgroundColor: AppTheme.white,
+                      backgroundColor: Theme.of(context).cardColor,
                       labelStyle: TextStyle(
-                        color: isSelected ? AppTheme.white : AppTheme.textPrimary,
+                        color: isSelected
+                            ? AppTheme.white
+                            : Theme.of(context).colorScheme.onSurface,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                         fontSize: 13,
                       ),
@@ -187,12 +189,12 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                const Text(
+                Text(
                   'Describe What Happened',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),

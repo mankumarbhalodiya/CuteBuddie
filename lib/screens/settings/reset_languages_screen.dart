@@ -145,15 +145,20 @@ class ResetLanguagesScreen extends StatelessWidget {
                   final isDone = course.phases.isNotEmpty &&
                       course.completedPhaseIndices.length == course.phases.length;
 
+                  final isDark = Theme.of(context).brightness == Brightness.dark;
+                  final textPrimary = Theme.of(context).colorScheme.onSurface;
+                  final textSecondary = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+                  final borderCol = isDark ? AppTheme.borderDark : AppTheme.borderLight;
+
                   return Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.borderLight),
+                      border: Border.all(color: borderCol),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.matchaBrew.withValues(alpha: 0.03),
+                          color: AppTheme.matchaBrew.withValues(alpha: isDark ? 0.08 : 0.03),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -171,17 +176,17 @@ class ResetLanguagesScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     course.languageName,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
-                                      color: AppTheme.textPrimary,
+                                      color: textPrimary,
                                     ),
                                   ),
                                   Text(
                                     course.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppTheme.textSecondary,
+                                      color: textSecondary,
                                     ),
                                   ),
                                 ],
@@ -191,8 +196,10 @@ class ResetLanguagesScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: isDone
-                                    ? Colors.green.withValues(alpha: 0.12)
-                                    : AppTheme.inputFill,
+                                    ? Colors.green.withValues(alpha: 0.14)
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : AppTheme.inputFill),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -200,7 +207,7 @@ class ResetLanguagesScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: isDone ? Colors.green : AppTheme.textSecondary,
+                                  color: isDone ? Colors.green : textSecondary,
                                 ),
                               ),
                             ),
@@ -210,7 +217,7 @@ class ResetLanguagesScreen extends StatelessWidget {
                         Text(
                           'Milestones: ${course.completedPhaseIndices.length} of ${course.phases.length} completed'
                           '${hasQuiz ? " • Quiz: ${course.quizEarnedPoints}/${course.quizTotalPoints} (${course.quizScore}%)" : ""}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          style: TextStyle(fontSize: 12, color: textSecondary),
                         ),
                         const SizedBox(height: 16),
                         SizedBox(
