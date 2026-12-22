@@ -14,6 +14,7 @@ import 'course_tracking_service.dart';
 import 'daily_practice_service.dart';
 import 'local_session_service.dart';
 import 'notification_service.dart';
+import 'quiz_report_service.dart';
 
 class SettingsService {
   SettingsService._internal() {
@@ -395,8 +396,7 @@ class SettingsService {
       CourseTrackingService.instance.clearAllCourses();
       AssessmentService.instance.clearHistory();
       await DailyPracticeService.instance.clearAllLocalPractice();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('quiz_pdf_reports_v1');
+      await QuizReportService.instance.clearAllLocalReports();
       final currentProfile = _profileNotifier.value;
       final clearedProfile = currentProfile.copyWith(
         selectedSkills: const [],
@@ -435,21 +435,24 @@ class SettingsService {
     _languageNotifier.value = _repository.language;
     AssessmentService.instance.resetInMemory();
     CourseTrackingService.instance.resetInMemory();
+    QuizReportService.instance.resetInMemory();
   }
 
   void clearAllLocalData() {
     deleteLocalAccountData();
-    AssessmentService.instance.resetInMemory();
-    CourseTrackingService.instance.resetInMemory();
+    AssessmentService.instance.clearHistory();
+    CourseTrackingService.instance.clearAllCourses();
+    QuizReportService.instance.clearAllLocalReports();
   }
 
   /// Permanently deletes the user's account in MySQL and clears all local & Google session data.
   Future<bool> deleteAccountEverywhere() async {
     final deletedRemote = await ApiService.instance.deleteAccount();
+    if (!deletedRemote) return false;
     try {
       await GoogleSignIn().signOut();
     } catch (_) {}
     clearAllLocalData();
-    return deletedRemote;
+    return true;
   }
 }

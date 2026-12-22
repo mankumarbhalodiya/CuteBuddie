@@ -677,8 +677,12 @@ class ApiService {
           .timeout(_requestTimeout);
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && data['success'] == true) {
+        if (data['token'] is String && (data['token'] as String).isNotEmpty) {
+          _authToken = data['token'] as String;
+        }
         return {
           'success': true,
+          'token': data['token'],
           'message': data['message'] ?? 'Password updated successfully.',
         };
       }

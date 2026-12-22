@@ -312,8 +312,19 @@ class SettingsScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(dialogCtx);
-              await SettingsService.instance.deleteAccountEverywhere();
+              final ok = await SettingsService.instance.deleteAccountEverywhere();
               if (!context.mounted) return;
+              if (!ok) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('Could not delete account. Please check your connection and try again.'),
+                    backgroundColor: Colors.redAccent,
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                );
+                return;
+              }
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Text('Account and all data permanently deleted'),
@@ -332,7 +343,7 @@ class SettingsScreen extends StatelessWidget {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            child: const Text('Clear Local Data'),
+            child: const Text('Delete Account'),
           ),
         ],
       ),

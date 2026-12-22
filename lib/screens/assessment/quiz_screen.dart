@@ -45,10 +45,8 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_isSubmitting || _isTerminated) return;
 
-    // Detect switching away or backgrounding the app
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden) {
+    // Detect switching away or backgrounding the app (ignore brief 'inactive' from notification shade / calls)
+    if (state == AppLifecycleState.paused) {
       _handleInterruption();
     }
   }

@@ -101,16 +101,20 @@ class QuizReportService {
   QuizReportService._();
   static final QuizReportService instance = QuizReportService._();
 
-  static const String _prefsKey = 'quiz_pdf_reports_v1';
+  static const String _prefsKeyPrefix = 'quiz_pdf_reports_v1_';
   final Map<String, QuizPdfReport> _reports = {};
-  bool _loaded = false;
+  int? _loadedUserId;
 
-  Future<void> initFromLocal() async {
-    if (_loaded) return;
-    _loaded = true;
+  String _storageKey(int userId) => '$_prefsKeyPrefix$userId';
+
+  Future<void> initFromLocal([int? userId]) async {
+    final uid = userId ?? ApiService.instance.currentUserId;
+    if (_loadedUserId == uid && _reports.isNotEmpty) return;
+    _loadedUserId = uid;
+    _reports.clear();
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = prefs.getString(_storageKey(uid));
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
         decoded.forEach((k, v) {
@@ -124,25 +128,34 @@ class QuizReportService {
     }
   }
 
-  Future<void> _persistLocal() async {
+  Future<void> _persistLocal([int? userId]) async {
+    final uid = userId ?? _loadedUserId ?? ApiService.instance.currentUserId;
     try {
       final prefs = await SharedPreferences.getInstance();
       final map = _reports.map((k, v) => MapEntry(k, v.toJson()));
-      await prefs.setString(_prefsKey, jsonEncode(map));
+      await prefs.setString(_storageKey(uid), jsonEncode(map));
     } catch (e) {
       debugPrint('[QuizReportService] persistLocal skipped: $e');
     }
   }
 
+  void resetInMemory() {
+    _reports.clear();
+    _loadedUserId = null;
+  }
+
+  Future<void> clearAllLocalReports([int? userId]) async {
+    final uid = userId ?? _loadedUserId ?? ApiService.instance.currentUserId;
+    _reports.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_storageKey(uid));
+    } catch (_) {}
+  }
+
   QuizPdfReport? getReportForSubject(String subjectTitle) {
     final key = subjectTitle.trim().toLowerCase();
-    if (_reports.containsKey(key)) return _reports[key];
-    for (final entry in _reports.entries) {
-      if (entry.key.contains(key) || key.contains(entry.key)) {
-        return entry.value;
-      }
-    }
-    return null;
+    return _reports[key];
   }
 
   Future<QuizPdfReport> saveReportFromAssessment({

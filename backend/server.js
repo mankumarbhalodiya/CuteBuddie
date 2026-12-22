@@ -66,6 +66,44 @@ function verifyToken(req) {
   }
 }
 
+async function ensureUsersTokenVersionColumn() {
+  const [cols] = await pool.query('SHOW COLUMNS FROM users');
+  const names = new Set(cols.map((c) => c.Field));
+  if (!names.has('token_version')) {
+    await pool.query('ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 1');
+  }
+}
+
+const _rateBuckets = new Map();
+function checkRateLimit(key, maxAttempts = 10, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const entry = _rateBuckets.get(key);
+  if (!entry || now > entry.resetAt) {
+    _rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxAttempts) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function getClientIp(req) {
+  return String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+    .split(',')[0]
+    .trim();
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+function validateUsername(name) {
+  const trimmed = String(name || '').trim();
+  return trimmed.length >= 2 && trimmed.length <= 80;
+}
+
 async function ensureUserSettingsColumns() {
   const [cols] = await pool.query('SHOW COLUMNS FROM user_settings');
   const names = new Set(cols.map((c) => c.Field));
@@ -267,23 +305,7 @@ function sha256Hex(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
 }
 
-async function sendPasswordResetEmail({ to, username, resetUrl }) {
-  const subject = 'Reset your CuteBuddie password (valid for 15 minutes)';
-  const html = `
-    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #1b2e1b;">
-      <h2 style="color: #4f772d; margin-bottom: 12px;">CuteBuddie Password Reset</h2>
-      <p>Hi ${username || 'Learner'},</p>
-      <p>We received a request to set or change your CuteBuddie password. Click the button below to change your password:</p>
-      <p style="margin: 24px 0;">
-        <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #4f772d; color: #ffffff; text-decoration: none; border-radius: 999px; font-weight: 600;">
-          Change Password
-        </a>
-      </p>
-      <p style="font-size: 13px; color: #555;"><strong>Important:</strong> This link is valid for <strong>15 minutes</strong> and can only be used once.</p>
-      <p style="font-size: 12px; color: #777; word-break: break-all;">If the button doesn't work, copy and paste this link:<br/>${resetUrl}</p>
-    </div>
-  `;
-
+async function sendEmail({ to, toName = '', subject, html }) {
   if (process.env.BREVO_API_KEY) {
     const senderEmail = process.env.SMTP_USER || process.env.BREVO_SENDER_EMAIL;
     if (!senderEmail) {
@@ -299,7 +321,7 @@ async function sendPasswordResetEmail({ to, username, resetUrl }) {
       },
       body: JSON.stringify({
         sender: { name: 'CuteBuddie', email: senderEmail },
-        to: [{ email: to, name: username || to }],
+        to: [{ email: to, name: toName || to }],
         subject,
         htmlContent: html,
       }),
@@ -368,6 +390,25 @@ async function sendPasswordResetEmail({ to, username, resetUrl }) {
     subject,
     html,
   });
+}
+
+async function sendPasswordResetEmail({ to, username, resetUrl }) {
+  const subject = 'Reset your CuteBuddie password (valid for 15 minutes)';
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #1b2e1b;">
+      <h2 style="color: #4f772d; margin-bottom: 12px;">CuteBuddie Password Reset</h2>
+      <p>Hi ${username || 'Learner'},</p>
+      <p>We received a request to set or change your CuteBuddie password. Click the button below to change your password:</p>
+      <p style="margin: 24px 0;">
+        <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #4f772d; color: #ffffff; text-decoration: none; border-radius: 999px; font-weight: 600;">
+          Change Password
+        </a>
+      </p>
+      <p style="font-size: 13px; color: #555;"><strong>Important:</strong> This link is valid for <strong>15 minutes</strong> and can only be used once.</p>
+      <p style="font-size: 12px; color: #777; word-break: break-all;">If the button doesn't work, copy and paste this link:<br/>${resetUrl}</p>
+    </div>
+  `;
+  await sendEmail({ to, toName: username || to, subject, html });
 }
 
 function sendHtml(res, status, html) {
@@ -465,7 +506,7 @@ function renderResetPage({ title, heading, message, token = '', isSuccess = fals
 </html>`;
 }
 
-function requireAuth(req, res, targetUserId) {
+async function requireAuth(req, res, targetUserId) {
   const payload = verifyToken(req);
   if (!payload) {
     sendJson(res, 401, { error: 'Unauthorized: valid Bearer token required' });
@@ -473,6 +514,19 @@ function requireAuth(req, res, targetUserId) {
   }
   if (targetUserId !== undefined && Number(targetUserId) !== Number(payload.userId)) {
     sendJson(res, 403, { error: 'Forbidden: cannot access another user data' });
+    return null;
+  }
+  const [rows] = await pool.query(
+    'SELECT id, token_version FROM users WHERE id = ? LIMIT 1',
+    [payload.userId]
+  );
+  if (rows.length === 0) {
+    sendJson(res, 401, { error: 'Unauthorized: account no longer exists' });
+    return null;
+  }
+  const dbVersion = Number(rows[0].token_version || 1);
+  if (payload.tv !== undefined && Number(payload.tv) !== dbVersion) {
+    sendJson(res, 401, { error: 'Session expired. Please sign in again.' });
     return null;
   }
   return payload;
@@ -492,7 +546,13 @@ function readBody(req) {
     req.on('end', () => {
       if (!raw) return resolve({});
       try {
-        resolve(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          const err = new Error('JSON body must be an object');
+          err.statusCode = 400;
+          return reject(err);
+        }
+        resolve(parsed);
       } catch {
         const err = new Error('Invalid JSON body');
         err.statusCode = 400;
@@ -551,11 +611,13 @@ async function findOrCreateSocialUser({ provider, providerId, email, username, a
     await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [ins.insertId]);
     [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [ins.insertId]);
   } else {
-    // User already exists: update their latest details instead of creating a duplicate user
+    // Clear any unverified password when linking an email-only account to Google (prevents pre-register hijack)
+    const shouldClearUnverifiedPassword = rows[0].auth_provider !== 'google';
     await pool.query(
       `UPDATE users
        SET username = COALESCE(NULLIF(?, ''), username),
            email = COALESCE(NULLIF(?, ''), email),
+           password = ${shouldClearUnverifiedPassword ? 'NULL' : 'password'},
            auth_provider = ?,
            provider_id = COALESCE(provider_id, ?),
            avatar_url = COALESCE(NULLIF(avatar_url, ''), NULLIF(?, ''))
@@ -567,7 +629,7 @@ async function findOrCreateSocialUser({ provider, providerId, email, username, a
   }
 
   const user = rows[0];
-  const token = signToken({ userId: user.id, email: user.email });
+  const token = signToken({ userId: user.id, email: user.email, tv: Number(user.token_version || 1) });
   return {
     isNewUser,
     token,
@@ -721,30 +783,44 @@ const server = http.createServer(async (req, res) => {
 
     // 2. POST /api/register
     if (req.method === 'POST' && pathname === '/api/register') {
+      const ip = getClientIp(req);
+      if (!checkRateLimit(`reg:${ip}`, 15, 15 * 60 * 1000)) {
+        return sendJson(res, 429, { error: 'Too many registration attempts. Please try again later.' });
+      }
       const { username, email, password, bio = '' } = await readBody(req);
-      if (!username || !email || !password) {
-        return sendJson(res, 400, { error: 'username, email, and password are required' });
+      if (!validateUsername(username)) {
+        return sendJson(res, 400, { error: 'Full name must be between 2 and 80 characters.' });
       }
-      const cleanEmail = email.trim().toLowerCase();
+      if (!isValidEmail(email)) {
+        return sendJson(res, 400, { error: 'Please provide a valid email address.' });
+      }
+      if (!password || String(password).length < 8) {
+        return sendJson(res, 400, { error: 'Password must be at least 8 characters.' });
+      }
+      const cleanName = String(username).trim();
+      const cleanEmail = String(email).trim().toLowerCase();
       const [existing] = await pool.query(
-        'SELECT id, username, email, password, bio, avatar_url FROM users WHERE LOWER(email) = ? LIMIT 1',
-        [cleanEmail]
+        'SELECT id, email, username, password FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
+        [cleanEmail, cleanName.toLowerCase()]
       );
-      const hashed = hashPassword(password);
       if (existing.length > 0) {
-        return sendJson(res, 409, {
-          error: existing[0].password
-            ? 'An account with this email already exists. Please sign in.'
-            : 'This email is linked with Google Sign-In. Please continue with Google or use Forgot Password.',
-        });
+        if (String(existing[0].email || '').toLowerCase() === cleanEmail) {
+          return sendJson(res, 409, {
+            error: existing[0].password
+              ? 'An account with this email already exists. Please sign in.'
+              : 'This email is linked with Google Sign-In. Please continue with Google or use Forgot Password.',
+          });
+        }
+        return sendJson(res, 409, { error: 'This username is already taken.' });
       }
+      const hashed = hashPassword(String(password));
       const [result] = await pool.query(
-        'INSERT INTO users (username, email, password, bio) VALUES (?, ?, ?, ?)',
-        [username.trim(), cleanEmail, hashed, bio]
+        'INSERT INTO users (username, email, password, bio, token_version) VALUES (?, ?, ?, ?, 1)',
+        [cleanName, cleanEmail, hashed, String(bio || '').slice(0, 500)]
       );
       await pool.query('INSERT INTO user_settings (user_id) VALUES (?)', [result.insertId]);
-      const user = { id: result.insertId, username: username.trim(), email: cleanEmail };
-      const token = signToken({ userId: user.id, email: user.email });
+      const user = { id: result.insertId, username: cleanName, email: cleanEmail };
+      const token = signToken({ userId: user.id, email: user.email, tv: 1 });
       return sendJson(res, 201, { success: true, isNewUser: true, token, user });
     }
 
@@ -754,7 +830,14 @@ const server = http.createServer(async (req, res) => {
       if (!email || !password) {
         return sendJson(res, 400, { error: 'email and password are required' });
       }
-      const identifier = email.trim().toLowerCase();
+      const identifier = String(email).trim().toLowerCase();
+      const ip = getClientIp(req);
+      if (
+        !checkRateLimit(`login_ip:${ip}`, 30, 15 * 60 * 1000) ||
+        !checkRateLimit(`login_id:${identifier}`, 10, 15 * 60 * 1000)
+      ) {
+        return sendJson(res, 429, { error: 'Too many login attempts. Please wait 15 minutes and try again.' });
+      }
       const [rows] = await pool.query(
         'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
         [identifier, identifier]
@@ -767,11 +850,11 @@ const server = http.createServer(async (req, res) => {
           error: 'This account uses Google Sign-In. Please tap Continue with Google.',
         });
       }
-      if (!verifyPassword(password, rows[0].password)) {
+      if (!verifyPassword(String(password), rows[0].password)) {
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
       const user = rows[0];
-      const token = signToken({ userId: user.id, email: user.email });
+      const token = signToken({ userId: user.id, email: user.email, tv: Number(user.token_version || 1) });
       return sendJson(res, 200, {
         success: true,
         isNewUser: false,
@@ -846,6 +929,8 @@ const server = http.createServer(async (req, res) => {
       const callbackUrl = `${proto}://${req.headers.host}/api/auth/google/callback`;
       const requestedRedirect = url.searchParams.get('redirect') || 'cutebuddie://auth';
       const safeRedirect = sanitizeAppRedirect(requestedRedirect);
+      const nonce = (url.searchParams.get('nonce') || '').trim();
+      const statePayload = JSON.stringify({ r: safeRedirect, n: nonce });
 
       const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       googleAuthUrl.searchParams.set('client_id', clientId);
@@ -853,7 +938,7 @@ const server = http.createServer(async (req, res) => {
       googleAuthUrl.searchParams.set('response_type', 'code');
       googleAuthUrl.searchParams.set('scope', 'openid email profile');
       googleAuthUrl.searchParams.set('prompt', 'select_account consent');
-      googleAuthUrl.searchParams.set('state', safeRedirect);
+      googleAuthUrl.searchParams.set('state', statePayload);
 
       res.writeHead(302, { Location: googleAuthUrl.toString() });
       return res.end();
@@ -866,7 +951,16 @@ function sendAppRedirect(res, targetUrl) {
 
     // 3d. GET /api/auth/google/callback (Exchanges Google code and redirects back to app)
     if (req.method === 'GET' && pathname === '/api/auth/google/callback') {
-      const stateRedirect = url.searchParams.get('state') || 'cutebuddie://auth';
+      const rawState = url.searchParams.get('state') || 'cutebuddie://auth';
+      let stateRedirect = rawState;
+      let stateNonce = '';
+      if (rawState.startsWith('{')) {
+        try {
+          const parsedState = JSON.parse(rawState);
+          stateRedirect = parsedState.r || 'cutebuddie://auth';
+          stateNonce = parsedState.n || '';
+        } catch {}
+      }
       const appRedirect = sanitizeAppRedirect(stateRedirect);
 
       try {
@@ -933,6 +1027,9 @@ function sendAppRedirect(res, targetUrl) {
         target.searchParams.set('username', authResult.user.username || '');
         target.searchParams.set('email', authResult.user.email || '');
         target.searchParams.set('isNewUser', authResult.isNewUser ? '1' : '0');
+        if (stateNonce) {
+          target.searchParams.set('nonce', stateNonce);
+        }
         if (authResult.user.avatarUrl) {
           target.searchParams.set('avatarUrl', authResult.user.avatarUrl);
         }
@@ -948,25 +1045,29 @@ function sendAppRedirect(res, targetUrl) {
 
     // 3e. POST /api/forgot-password (Sends 15-minute reset link to user email)
     if (req.method === 'POST' && pathname === '/api/forgot-password') {
+      const ip = getClientIp(req);
+      if (!checkRateLimit(`fp:${ip}`, 10, 15 * 60 * 1000)) {
+        return sendJson(res, 429, { error: 'Too many reset requests. Please try again later.' });
+      }
       const { email } = await readBody(req);
-      if (!email || !String(email).trim()) {
-        return sendJson(res, 400, { error: 'Email is required' });
+      if (!isValidEmail(email)) {
+        return sendJson(res, 400, { error: 'Please enter a valid email address' });
       }
       await ensurePasswordResetsTable();
       const cleanEmail = String(email).trim().toLowerCase();
+      const neutralMsg = 'If an account exists for this email, a password reset link has been sent (valid for 15 minutes).';
       const [users] = await pool.query(
         'SELECT id, username, email FROM users WHERE LOWER(email) = ? LIMIT 1',
         [cleanEmail]
       );
       if (users.length === 0) {
-        return sendJson(res, 404, { error: 'No account found with this email address' });
+        return sendJson(res, 200, { success: true, message: neutralMsg });
       }
 
       const user = users[0];
       const rawToken = crypto.randomBytes(32).toString('hex');
       const tokenHash = sha256Hex(rawToken);
 
-      // Invalidate any previous unused reset links for this user, then create a 15-minute link
       await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [
         user.id,
       ]);
@@ -985,12 +1086,12 @@ function sendAppRedirect(res, targetUrl) {
           resetUrl,
         });
       } catch (mailErr) {
-        return sendJson(res, mailErr.statusCode || 500, { error: mailErr.message });
+        console.warn('[ForgotPassword] Mail delivery failed:', mailErr.message);
       }
 
       return sendJson(res, 200, {
         success: true,
-        message: 'Password reset link sent to your email. It is valid for 15 minutes.',
+        message: neutralMsg,
       });
     }
 
@@ -1070,7 +1171,10 @@ function sendAppRedirect(res, targetUrl) {
       }
 
       const hashed = hashPassword(String(newPassword));
-      await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, rows[0].user_id]);
+      await pool.query('UPDATE users SET password = ?, token_version = token_version + 1 WHERE id = ?', [
+        hashed,
+        rows[0].user_id,
+      ]);
       await pool.query('UPDATE password_resets SET used_at = NOW() WHERE id = ?', [rows[0].id]);
 
       return sendJson(res, 200, {
@@ -1083,11 +1187,11 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/change-password') {
       const { userId = 1, currentPassword, newPassword } = await readBody(req);
       const uid = parseInt(userId, 10);
-      if (!requireAuth(req, res, uid)) return;
+      if (!(await requireAuth(req, res, uid))) return;
 
-      if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      if (!currentPassword || !newPassword || String(newPassword).length < 8) {
         return sendJson(res, 400, {
-          error: 'Current password and a new password (at least 6 characters) are required.',
+          error: 'Current password and a new password (at least 8 characters) are required.',
         });
       }
 
@@ -1111,9 +1215,17 @@ function sendAppRedirect(res, targetUrl) {
       }
 
       const hashed = hashPassword(String(newPassword));
-      await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, uid]);
+      await pool.query('UPDATE users SET password = ?, token_version = token_version + 1 WHERE id = ?', [
+        hashed,
+        uid,
+      ]);
+      const [tvRows] = await pool.query('SELECT email, token_version FROM users WHERE id = ? LIMIT 1', [uid]);
+      const newToken = tvRows.length > 0
+        ? signToken({ userId: uid, email: tvRows[0].email, tv: Number(tvRows[0].token_version || 1) })
+        : null;
       return sendJson(res, 200, {
         success: true,
+        ...(newToken ? { token: newToken } : {}),
         message: 'Password updated successfully.',
       });
     }
@@ -1129,7 +1241,7 @@ function sendAppRedirect(res, targetUrl) {
         userName = '',
       } = await readBody(req);
       const uid = parseInt(userId, 10);
-      if (!requireAuth(req, res, uid)) return;
+      if (!(await requireAuth(req, res, uid))) return;
       const trimmed = String(message).trim();
       if (!trimmed) {
         return sendJson(res, 400, { error: 'Please enter a message before submitting.' });
@@ -1169,9 +1281,17 @@ function sendAppRedirect(res, targetUrl) {
         [uid, safeType, safeCategory, safeEmail, safeName, trimmed, recipient, deliveredViaEmail]
       );
 
+      if (!deliveredViaEmail) {
+        return sendJson(res, 503, {
+          success: false,
+          deliveredViaEmail: false,
+          error: 'Request saved, but email delivery failed on server.',
+        });
+      }
+
       return sendJson(res, 200, {
         success: true,
-        deliveredViaEmail,
+        deliveredViaEmail: true,
         message: 'Thank you! Your message has been sent.',
       });
     }
@@ -1180,7 +1300,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/cache/clear') {
       const { userId = 1 } = await readBody(req).catch(() => ({}));
       const uid = parseInt(userId, 10);
-      if (!requireAuth(req, res, uid)) return;
+      if (!(await requireAuth(req, res, uid))) return;
 
       const queries = [
         'DELETE rs FROM roadmap_stages rs JOIN roadmaps r ON r.id = rs.roadmap_id WHERE r.user_id = ?',
@@ -1213,7 +1333,7 @@ function sendAppRedirect(res, targetUrl) {
     // 4. GET /api/profile/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'profile') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [userRows] = await pool.query(
         'SELECT id, username, email, bio, avatar_url, created_at FROM users WHERE id = ?',
         [userId]
@@ -1246,8 +1366,41 @@ function sendAppRedirect(res, targetUrl) {
     // 5. PUT /api/profile/:userId
     if (req.method === 'PUT' && parts[0] === 'api' && parts[1] === 'profile') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const { username, email, bio, avatarUrl, selectedSkills } = await readBody(req);
+
+      let cleanName = null;
+      if (username !== undefined && username !== null) {
+        if (!validateUsername(username)) {
+          return sendJson(res, 400, { error: 'Full name must be between 2 and 80 characters.' });
+        }
+        cleanName = String(username).trim();
+        const [dupUser] = await pool.query(
+          'SELECT id FROM users WHERE LOWER(username) = ? AND id <> ? LIMIT 1',
+          [cleanName.toLowerCase(), userId]
+        );
+        if (dupUser.length > 0) {
+          return sendJson(res, 409, { error: 'This username is already taken.' });
+        }
+      }
+
+      let cleanEmail = null;
+      if (email !== undefined && email !== null) {
+        if (!isValidEmail(email)) {
+          return sendJson(res, 400, { error: 'Please provide a valid email address.' });
+        }
+        cleanEmail = String(email).trim().toLowerCase();
+        const [dupEmail] = await pool.query(
+          'SELECT id FROM users WHERE LOWER(email) = ? AND id <> ? LIMIT 1',
+          [cleanEmail, userId]
+        );
+        if (dupEmail.length > 0) {
+          return sendJson(res, 409, { error: 'This email is already in use by another account.' });
+        }
+      }
+
+      const cleanBio = bio !== undefined && bio !== null ? String(bio).slice(0, 500) : null;
+      const cleanAvatar = avatarUrl !== undefined && avatarUrl !== null ? String(avatarUrl).slice(0, 1000) : null;
 
       await pool.query(
         `UPDATE users
@@ -1256,7 +1409,7 @@ function sendAppRedirect(res, targetUrl) {
              bio = COALESCE(?, bio),
              avatar_url = COALESCE(?, avatar_url)
          WHERE id = ?`,
-        [username ?? null, email ?? null, bio ?? null, avatarUrl ?? null, userId]
+        [cleanName, cleanEmail, cleanBio, cleanAvatar, userId]
       );
 
       if (Array.isArray(selectedSkills)) {
@@ -1278,7 +1431,7 @@ function sendAppRedirect(res, targetUrl) {
     // 5b. DELETE /api/account/:userId (deletes user + all user data across all tables)
     if (req.method === 'DELETE' && parts[0] === 'api' && parts[1] === 'account') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const cleanupQueries = [
         'DELETE FROM daily_question_attempts WHERE user_id = ?',
         'DELETE FROM daily_practice_activity WHERE user_id = ?',
@@ -1311,7 +1464,7 @@ function sendAppRedirect(res, targetUrl) {
     // 7. POST /api/user-skills
     if (req.method === 'POST' && pathname === '/api/user-skills') {
       const { userId = 1, skillIds, skillNames } = await readBody(req);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       await pool.query('DELETE FROM user_skills WHERE user_id = ?', [userId]);
 
       if (Array.isArray(skillIds)) {
@@ -1339,7 +1492,7 @@ function sendAppRedirect(res, targetUrl) {
     // 8. GET /api/settings/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'settings') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [rows] = await pool.query('SELECT * FROM user_settings WHERE user_id = ?', [userId]);
       if (rows.length === 0) return sendJson(res, 404, { error: 'Settings not found' });
 
@@ -1374,7 +1527,7 @@ function sendAppRedirect(res, targetUrl) {
     // 9. PUT /api/settings/:userId
     if (req.method === 'PUT' && parts[0] === 'api' && parts[1] === 'settings') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const {
         themeMode,
         language,
@@ -1459,7 +1612,7 @@ function sendAppRedirect(res, targetUrl) {
     // 12. GET /api/roadmaps/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'roadmaps') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [roadmaps] = await pool.query(
         `SELECT r.*, s.skill_name, s.category, s.description AS skill_description
          FROM roadmaps r
@@ -1488,7 +1641,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/roadmaps') {
       const body = await readBody(req);
       const userId = body.userId || 1;
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const title = body.title;
       const level = body.level || 'Beginner';
       const isActive = Boolean(body.isActive);
@@ -1538,7 +1691,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'DELETE' && pathname === '/api/roadmaps') {
       const body = await readBody(req).catch(() => ({}));
       const userId = parseInt(body.userId || url.searchParams.get('userId') || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const roadmapId = body.roadmapId || url.searchParams.get('roadmapId');
       const title = (body.title || url.searchParams.get('title') || '').trim();
       const numericId = /^\d+$/.test(String(roadmapId || '')) ? parseInt(roadmapId, 10) : null;
@@ -1566,7 +1719,7 @@ function sendAppRedirect(res, targetUrl) {
     // POST /api/roadmaps/stage-progress (update stage statuses & recalculate roadmap progress)
     if (req.method === 'POST' && pathname === '/api/roadmaps/stage-progress') {
       const { userId = 1, title, roadmapId, completedPhaseIndices = [] } = await readBody(req);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       let targetId = null;
       if (roadmapId) {
         const [owned] = await pool.query(
@@ -1587,13 +1740,17 @@ function sendAppRedirect(res, targetUrl) {
         'SELECT id FROM roadmap_stages WHERE roadmap_id = ? ORDER BY stage_order ASC',
         [targetId]
       );
-      const completedSet = new Set(completedPhaseIndices.map(Number));
+      const completedSet = new Set(
+        (Array.isArray(completedPhaseIndices) ? completedPhaseIndices : [])
+          .map(Number)
+          .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < stages.length)
+      );
       for (let i = 0; i < stages.length; i++) {
         const status = completedSet.has(i) ? 'Completed' : 'Not Started';
         await pool.query('UPDATE roadmap_stages SET status = ? WHERE id = ?', [status, stages[i].id]);
       }
 
-      const pct = stages.length > 0 ? Math.round((completedSet.size / stages.length) * 100) : 0;
+      const pct = stages.length > 0 ? Math.min(100, Math.round((completedSet.size / stages.length) * 100)) : 0;
       await pool.query('UPDATE roadmaps SET progress = ? WHERE id = ?', [pct, targetId]);
 
       return sendJson(res, 200, { success: true, progress: pct });
@@ -1655,17 +1812,29 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/assessments/submit') {
       const body = await readBody(req);
       const userId = body.userId || 1;
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const skillId = await resolveSkillId(body.skillId, body.title, body.category);
 
       if (!skillId) {
         return sendJson(res, 400, { error: 'skillId or title is required' });
       }
 
-      let score = body.score ?? body.earnedPoints ?? 0;
-      let totalScore = body.totalScore ?? body.totalPoints ?? 0;
-      let percentage = body.percentage ?? body.scorePercentage ?? 0;
+      let score = Number(body.score ?? body.earnedPoints ?? 0);
+      let totalScore = Number(body.totalScore ?? body.totalPoints ?? 0);
+      let percentage = Number(body.percentage ?? body.scorePercentage ?? 0);
       let level = body.level || 'Beginner';
+
+      if (
+        !Number.isFinite(score) ||
+        !Number.isFinite(totalScore) ||
+        !Number.isFinite(percentage) ||
+        score < 0 ||
+        totalScore < 0 ||
+        percentage < 0 ||
+        percentage > 100
+      ) {
+        return sendJson(res, 400, { error: 'Invalid score or percentage range (must be 0-100).' });
+      }
 
       if (body.answers && typeof body.answers === 'object') {
         const [questions] = await pool.query(
@@ -1701,7 +1870,7 @@ function sendAppRedirect(res, targetUrl) {
     // 16. GET /api/assessment-results/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'assessment-results') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [rows] = await pool.query(
         `SELECT ar.*, s.skill_name, s.category
          FROM assessment_results ar
@@ -1717,7 +1886,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/progress') {
       const { userId = 1, lessonId, completed = false, progressPercentage = 0, lastPosition = 0 } =
         await readBody(req);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       if (!lessonId) return sendJson(res, 400, { error: 'lessonId is required' });
 
       await pool.query(
@@ -1735,7 +1904,7 @@ function sendAppRedirect(res, targetUrl) {
     // 18. GET /api/progress/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'progress') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [rows] = await pool.query(
         `SELECT lp.*, l.title AS lesson_title, l.course_id
          FROM learning_progress lp
@@ -1750,7 +1919,7 @@ function sendAppRedirect(res, targetUrl) {
     // 19. GET /api/projects/:userId
     if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'projects') {
       const userId = parseInt(parts[2] || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const [rows] = await pool.query(
         'SELECT * FROM projects WHERE user_id = ? ORDER BY id DESC',
         [userId]
@@ -1762,7 +1931,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/projects') {
       const { userId = 1, roadmapId, title, description = '', status = 'Not Started' } =
         await readBody(req);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       if (!roadmapId || !title) {
         return sendJson(res, 400, { error: 'roadmapId and title are required' });
       }
@@ -1784,7 +1953,7 @@ function sendAppRedirect(res, targetUrl) {
     // 21. GET /api/daily-practice?userId=...&date=YYYY-MM-DD
     if (req.method === 'GET' && pathname === '/api/daily-practice') {
       const userId = parseInt(url.searchParams.get('userId') || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const practiceDate = toIsoDateOnly(url.searchParams.get('date')) || toIsoDateOnly(new Date());
 
       const [roadmaps] = await pool.query(
@@ -1934,15 +2103,20 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/daily-practice/attempt') {
       const body = await readBody(req);
       const userId = parseInt(body.userId || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
 
       const subjectId = body.subjectId ? Number(body.subjectId) : null;
       const subjectName = String(body.subjectName || '').trim();
       const questionId = parseInt(body.questionId || '0', 10);
       const submittedAnswer = String(body.submittedAnswer ?? '').trim();
+      if (body.activityDate !== undefined && !toIsoDateOnly(body.activityDate)) {
+        return sendJson(res, 400, { error: 'activityDate must be YYYY-MM-DD' });
+      }
       const activityDate = toIsoDateOnly(body.activityDate) || toIsoDateOnly(new Date());
 
-      // Reject future dates beyond +1 day timezone window
+      if (!Number.isInteger(questionId) || questionId <= 0) {
+        return sendJson(res, 400, { error: 'Valid questionId (> 0) is required' });
+      }
       const maxAllowed = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
       if (activityDate > maxAllowed) {
         return sendJson(res, 400, { error: 'Future dates are not allowed' });
@@ -2107,13 +2281,16 @@ function sendAppRedirect(res, targetUrl) {
     // 23. GET /api/daily-practice/calendar?userId=...&month=YYYY-MM
     if (req.method === 'GET' && pathname === '/api/daily-practice/calendar') {
       const userId = parseInt(url.searchParams.get('userId') || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const month = (url.searchParams.get('month') || new Date().toISOString().slice(0, 7)).trim();
       if (!/^\d{4}-\d{2}$/.test(month)) {
         return sendJson(res, 400, { error: 'month must be YYYY-MM' });
       }
       const startDate = `${month}-01`;
       const [y, m] = month.split('-').map(Number);
+      if (m < 1 || m > 12) {
+        return sendJson(res, 400, { error: 'month must be between 01 and 12' });
+      }
       const endDate = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 
       const [rows] = await pool.query(
@@ -2147,7 +2324,7 @@ function sendAppRedirect(res, targetUrl) {
     if (req.method === 'POST' && pathname === '/api/assessments/report') {
       const body = await readBody(req);
       const userId = parseInt(body.userId || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
 
       const subjectName = String(body.subjectName || '').trim();
       if (!subjectName) {
@@ -2186,7 +2363,7 @@ function sendAppRedirect(res, targetUrl) {
     // 25. GET /api/assessments/report?userId=...&subjectName=...
     if (req.method === 'GET' && pathname === '/api/assessments/report') {
       const userId = parseInt(url.searchParams.get('userId') || '1', 10);
-      if (!requireAuth(req, res, userId)) return;
+      if (!(await requireAuth(req, res, userId))) return;
       const subjectName = (url.searchParams.get('subjectName') || '').trim();
       if (!subjectName) {
         const [rows] = await pool.query(
@@ -2205,9 +2382,17 @@ function sendAppRedirect(res, targetUrl) {
 
     return sendJson(res, 404, { error: 'Endpoint not found' });
   } catch (err) {
+    if (err && err.code === 'ER_DUP_ENTRY') {
+      return sendJson(res, 409, { error: 'A record with this value already exists.' });
+    }
+    if (err && err.code === 'ER_DATA_TOO_LONG') {
+      return sendJson(res, 400, { error: 'Input value is too long.' });
+    }
     const status = err?.statusCode || 500;
     console.error(`[API Error] ${req.method} ${pathname}:`, err.message);
-    return sendJson(res, status, { error: err.message });
+    return sendJson(res, status, {
+      error: status >= 500 ? 'Internal server error' : err.message,
+    });
   }
 });
 
@@ -2220,6 +2405,7 @@ server.listen(PORT, '0.0.0.0', async () => {
   console.log(`===============================================`);
   await testConnection();
   try {
+    await ensureUsersTokenVersionColumn();
     await ensurePasswordResetsTable();
     await ensureUserSettingsColumns();
     await ensureAssessmentsColumns();

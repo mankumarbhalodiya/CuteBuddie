@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import '../../repositories/assessment_repository.dart';
 import '../../services/api_service.dart';
 import '../../services/course_tracking_service.dart';
 import '../../services/local_session_service.dart';
+import '../../services/quiz_report_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
@@ -37,6 +39,7 @@ class _LoginScreenState extends State<LoginScreen>
   bool _isLoading = false;
   bool _showWakeUpHint = false;
   bool _awaitingOAuthCallback = false;
+  String? _pendingOAuthNonce;
   Timer? _wakeUpTimer;
 
   void _setLoadingState(bool loading) {
@@ -122,6 +125,7 @@ class _LoginScreenState extends State<LoginScreen>
       SettingsService.instance.loadLocalCache(),
       CourseTrackingService.instance.initFromLocal(userId),
       AssessmentRepository.instance.initFromLocal(userId),
+      QuizReportService.instance.initFromLocal(userId),
     ]);
 
     SettingsService.instance.applyAuthenticatedUser(
@@ -221,8 +225,15 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Future<void> _handleOAuthCallbackUrl(String callbackResult) async {
-    _awaitingOAuthCallback = false;
     final uri = Uri.parse(callbackResult);
+    final callbackNonce = uri.queryParameters['nonce'];
+    if (_pendingOAuthNonce == null ||
+        callbackNonce == null ||
+        callbackNonce != _pendingOAuthNonce) {
+      return;
+    }
+    _pendingOAuthNonce = null;
+    _awaitingOAuthCallback = false;
     final oauthError = uri.queryParameters['error'];
     if (oauthError != null) {
       if (oauthError == 'cancelled' || oauthError == 'access_denied') {
@@ -271,8 +282,14 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       if (provider == 'Google') {
         if (!kIsWeb) {
+          final rng = Random.secure();
+          final nonce = List.generate(
+            16,
+            (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ).join();
+          _pendingOAuthNonce = nonce;
           final authUrl =
-              '${ApiService.instance.baseUrl}/auth/google/start?redirect=${Uri.encodeComponent('cutebuddie://auth')}';
+              '${ApiService.instance.baseUrl}/auth/google/start?redirect=${Uri.encodeComponent('cutebuddie://auth')}&nonce=${Uri.encodeComponent(nonce)}';
           _awaitingOAuthCallback = true;
           await _oauthChannel.invokeMethod('openOAuthUrl', {'url': authUrl});
           return;
