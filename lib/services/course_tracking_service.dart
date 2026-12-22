@@ -24,6 +24,7 @@ class CourseTrackingService {
   final Set<String> _pendingUploadKeys = {};
   final ValueNotifier<List<EnrolledCourse>> enrolledCoursesNotifier =
       ValueNotifier<List<EnrolledCourse>>([]);
+  final ValueNotifier<bool> isSyncingNotifier = ValueNotifier<bool>(false);
   int? _loadedUserId;
 
   String _storageKey(int userId) => '$_prefsKeyPrefix$userId';
@@ -452,106 +453,137 @@ class CourseTrackingService {
   /// Syncs enrolled courses, milestone progress, and quiz scores from MySQL
   Future<void> syncFromBackend([int? userId]) async {
     final uid = userId ?? ApiService.instance.currentUserId;
-    await initFromLocal(uid);
-    await AssessmentRepository.instance.syncFromBackend(uid);
+    isSyncingNotifier.value = true;
+    try {
+      await initFromLocal(uid);
+      await AssessmentRepository.instance.syncFromBackend(uid);
 
-    // Retry any courses that were enrolled locally while offline or during cold start
-    if (_pendingUploadKeys.isNotEmpty) {
-      final pendingCourses = _enrolledCourses
-          .where((c) => _pendingUploadKeys.contains(c.title.toLowerCase().trim()))
-          .toList();
-      for (final c in pendingCourses) {
-        await _syncCourseToBackend(c, uid);
-      }
-    }
-
-    final rows = await ApiService.instance.fetchEnrolledCourses(uid);
-    if (rows == null) return;
-
-    final localByKey = <String, EnrolledCourse>{
-      for (final c in _enrolledCourses) c.title.toLowerCase().trim(): c,
-    };
-
-    if (rows.isEmpty) {
-      if (_enrolledCourses.isNotEmpty) {
-        for (final c in List<EnrolledCourse>.from(_enrolledCourses)) {
+      // Retry any courses that were enrolled locally while offline or during cold start
+      if (_pendingUploadKeys.isNotEmpty) {
+        final pendingCourses = _enrolledCourses
+            .where((c) => _pendingUploadKeys.contains(c.title.toLowerCase().trim()))
+            .toList();
+        for (final c in pendingCourses) {
           await _syncCourseToBackend(c, uid);
         }
       }
-      return;
-    }
 
-    final synced = <EnrolledCourse>[];
-    final seenTitles = <String>{};
-    for (final row in rows) {
-      final title = ((row['title'] as String?) ?? '').trim();
-      final langName = ((row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python').trim();
-      final isBogusNumeric = RegExp(r'^\d+$').hasMatch(title);
-      final isBogusSlug = title.contains('_') && title == title.toLowerCase();
-      if (isBogusNumeric || isBogusSlug) {
-        final badId = row['id']?.toString() ?? '';
-        if (badId.isNotEmpty) {
-          ApiService.instance.unenrollCourse(courseId: badId, title: title);
-        }
-        continue;
-      }
-      final dedupKey = (title.isNotEmpty ? title : langName).toLowerCase().trim();
-      if (seenTitles.contains(dedupKey)) {
-        continue;
-      }
-      seenTitles.add(dedupKey);
-      final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
-      final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
-      final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();
-      final existingLocal = localByKey[dedupKey];
-      final mergedPhases = {
-        ...completedSet,
-        if (existingLocal != null) ...existingLocal.completedPhaseIndices,
+      final rows = await ApiService.instance.fetchEnrolledCourses(uid);
+      if (rows == null) return;
+
+      final localByKey = <String, EnrolledCourse>{
+        for (final c in _enrolledCourses) c.title.toLowerCase().trim(): c,
       };
-      final remoteQuiz = AssessmentRepository.instance.getLatestResultForSkill(
-            title.isNotEmpty ? title : langName,
-          ) ??
-          AssessmentRepository.instance.getLatestResultForSkill(langName);
 
-      synced.add(template.copyWith(
-        id: row['id']?.toString() ?? template.id,
-        title: title.isNotEmpty ? title : template.title,
-        languageName: langName,
-        category: (row['category'] as String?) ?? template.category,
-        description: (row['skill_description'] as String?)?.isNotEmpty == true
-            ? row['skill_description'] as String
-            : template.description,
-        difficulty: (row['level'] as String?) ?? template.difficulty,
-        totalEstimatedHours: (row['totalEstimatedHours'] as num?)?.toInt() ?? template.totalEstimatedHours,
-        enrolledAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? template.enrolledAt,
-        completedPhaseIndices: mergedPhases,
-        completedTopicKeys: existingLocal?.completedTopicKeys ?? const {},
-        quizScore: existingLocal?.quizScore ?? remoteQuiz?.percentage.round(),
-        quizEarnedPoints: existingLocal?.quizEarnedPoints ?? remoteQuiz?.earnedPoints,
-        quizTotalPoints: existingLocal?.quizTotalPoints ?? remoteQuiz?.totalPoints,
-        quizLevel: existingLocal?.quizLevel ?? remoteQuiz?.level.displayName,
-        quizCompletedAt: existingLocal?.quizCompletedAt ?? remoteQuiz?.completedAt,
-        isActive: row['isActive'] == true || row['is_active'] == 1,
-      ));
-    }
-
-    // Keep any local course still pending upload to backend
-    for (final c in _enrolledCourses) {
-      final k = c.title.toLowerCase().trim();
-      if (_pendingUploadKeys.contains(k) && !seenTitles.contains(k)) {
-        synced.add(c);
+      if (rows.isEmpty) {
+        if (_enrolledCourses.isNotEmpty) {
+          for (final c in List<EnrolledCourse>.from(_enrolledCourses)) {
+            await _syncCourseToBackend(c, uid);
+          }
+        } else if (AssessmentRepository.instance.history.isNotEmpty) {
+          // Recover enrolled courses from MySQL assessment_results if roadmaps table was empty
+          final seen = <String>{};
+          for (final res in AssessmentRepository.instance.history) {
+            final k = res.skillTitle.toLowerCase().trim();
+            if (k.isEmpty || seen.contains(k)) continue;
+            seen.add(k);
+            final template = _buildCourseForSkill(res.skillTitle);
+            final restored = template.copyWith(
+              enrolledAt: res.completedAt,
+              quizEarnedPoints: res.earnedPoints,
+              quizTotalPoints: res.totalPoints,
+              quizScore: res.percentage.round(),
+              quizLevel: res.level.displayName,
+              quizCompletedAt: res.completedAt,
+              isActive: _enrolledCourses.isEmpty,
+            );
+            _enrolledCourses.add(restored);
+            await _syncCourseToBackend(restored, uid);
+          }
+          enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+          await _persistLocal(uid);
+          final currentActive = activeCourse;
+          if (currentActive != null) {
+            _syncActiveSkill(currentActive);
+          }
+        }
+        return;
       }
-    }
 
-    _enrolledCourses
-      ..clear()
-      ..addAll(synced);
-    enrolledCoursesNotifier.value = List.from(_enrolledCourses);
-    await _persistLocal(uid);
+      final synced = <EnrolledCourse>[];
+      final seenTitles = <String>{};
+      for (final row in rows) {
+        final title = ((row['title'] as String?) ?? '').trim();
+        final langName = ((row['skill_name'] as String?) ?? (row['languageName'] as String?) ?? 'Python').trim();
+        final isBogusNumeric = RegExp(r'^\d+$').hasMatch(title);
+        final isBogusSlug = title.contains('_') && title == title.toLowerCase();
+        if (isBogusNumeric || isBogusSlug) {
+          final badId = row['id']?.toString() ?? '';
+          if (badId.isNotEmpty) {
+            ApiService.instance.unenrollCourse(courseId: badId, title: title);
+          }
+          continue;
+        }
+        final dedupKey = (title.isNotEmpty ? title : langName).toLowerCase().trim();
+        if (seenTitles.contains(dedupKey)) {
+          continue;
+        }
+        seenTitles.add(dedupKey);
+        final template = _buildCourseForSkill(title.isNotEmpty ? title : langName);
+        final completedRaw = row['completedPhaseIndices'] as List? ?? const [];
+        final completedSet = completedRaw.map((e) => (e as num).toInt()).toSet();
+        final existingLocal = localByKey[dedupKey];
+        final mergedPhases = {
+          ...completedSet,
+          if (existingLocal != null) ...existingLocal.completedPhaseIndices,
+        };
+        final remoteQuiz = AssessmentRepository.instance.getLatestResultForSkill(
+              title.isNotEmpty ? title : langName,
+            ) ??
+            AssessmentRepository.instance.getLatestResultForSkill(langName);
 
-    final currentActive = activeCourse;
-    if (currentActive != null) {
-      _syncActiveSkill(currentActive);
+        synced.add(template.copyWith(
+          id: row['id']?.toString() ?? template.id,
+          title: title.isNotEmpty ? title : template.title,
+          languageName: langName,
+          category: (row['category'] as String?) ?? template.category,
+          description: (row['skill_description'] as String?)?.isNotEmpty == true
+              ? row['skill_description'] as String
+              : template.description,
+          difficulty: (row['level'] as String?) ?? template.difficulty,
+          totalEstimatedHours: (row['totalEstimatedHours'] as num?)?.toInt() ?? template.totalEstimatedHours,
+          enrolledAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? template.enrolledAt,
+          completedPhaseIndices: mergedPhases,
+          completedTopicKeys: existingLocal?.completedTopicKeys ?? const {},
+          quizScore: existingLocal?.quizScore ?? remoteQuiz?.percentage.round(),
+          quizEarnedPoints: existingLocal?.quizEarnedPoints ?? remoteQuiz?.earnedPoints,
+          quizTotalPoints: existingLocal?.quizTotalPoints ?? remoteQuiz?.totalPoints,
+          quizLevel: existingLocal?.quizLevel ?? remoteQuiz?.level.displayName,
+          quizCompletedAt: existingLocal?.quizCompletedAt ?? remoteQuiz?.completedAt,
+          isActive: row['isActive'] == true || row['is_active'] == 1,
+        ));
+      }
+
+      // Keep any local course still pending upload to backend
+      for (final c in _enrolledCourses) {
+        final k = c.title.toLowerCase().trim();
+        if (_pendingUploadKeys.contains(k) && !seenTitles.contains(k)) {
+          synced.add(c);
+        }
+      }
+
+      _enrolledCourses
+        ..clear()
+        ..addAll(synced);
+      enrolledCoursesNotifier.value = List.from(_enrolledCourses);
+      await _persistLocal(uid);
+
+      final currentActive = activeCourse;
+      if (currentActive != null) {
+        _syncActiveSkill(currentActive);
+      }
+    } finally {
+      isSyncingNotifier.value = false;
     }
   }
 

@@ -130,14 +130,19 @@ class _LoginScreenState extends State<LoginScreen>
       remoteAvatarUrl: user['avatarUrl'] as String?,
     );
 
-    // Sync from backend in the background so the user is never stuck waiting on the login screen
-    Future.wait([
+    // Sync from backend; wait up to 2.5s so warm responses populate immediately without blocking cold starts
+    final syncFuture = Future.wait([
       SettingsService.instance.syncFromBackend(userId),
       CourseTrackingService.instance.syncFromBackend(userId),
       AssessmentRepository.instance.syncFromBackend(userId),
     ]).then((_) {
       SettingsService.instance.recalculateLearningLevel();
     }).catchError((_) {});
+
+    await Future.any([
+      syncFuture,
+      Future.delayed(const Duration(milliseconds: 2500)),
+    ]);
 
     if (!mounted) return;
     _setLoadingState(false);

@@ -163,11 +163,36 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   // =========================================================================
   Widget _buildEnrolledView(List<EnrolledCourse> enrolledCourses) {
     if (enrolledCourses.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+      return ValueListenableBuilder<bool>(
+        valueListenable: CourseTrackingService.instance.isSyncingNotifier,
+        builder: (context, isSyncing, _) {
+          if (isSyncing) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(color: AppTheme.matchaBrew),
+                    SizedBox(height: 16),
+                    Text(
+                      'Syncing your roadmaps & progress...',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
@@ -222,6 +247,8 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             ],
           ),
         ),
+      );
+        },
       );
     }
 
